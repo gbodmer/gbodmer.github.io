@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://intervals.icu; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Coach">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>Coach</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <header class="top">
+      <div>
+        <p class="eyebrow" id="date"></p>
+        <h1>Today</h1>
+      </div>
+      <button class="icon-btn" id="settings-btn" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>
+      </button>
+    </header>
+    <div id="content"></div>
+    <p class="foot" id="updated"></p>
+  </main>
+
+  <dialog id="settings">
+    <form id="settings-form">
+      <h2>Settings</h2>
+      <p class="muted">Your key is stored only on this iPhone and is sent only to intervals.icu.</p>
+      <div class="group">
+        <label>Athlete ID<input name="athlete" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="i123456"></label>
+        <label>API key<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="from intervals.icu settings"></label>
+      </div>
+      <div class="group">
+        <label>Race date<input name="race" type="date"></label>
+        <label>Race name<input name="raceName"></label>
+        <label>Target time<input name="target" placeholder="2:59:00"></label>
+        <label>FTP goal (W/kg)<input name="wkg" inputmode="decimal"></label>
+      </div>
+      <div class="row">
+        <button type="button" class="btn ghost" id="demo-btn">Demo</button>
+        <button type="button" class="btn ghost danger" id="forget-btn">Forget key</button>
+        <button type="submit" class="btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
