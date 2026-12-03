@@ -94,7 +94,7 @@ const LOADERS = {
     const [athlete, wellness, events] = await Promise.all([
       get(A()).catch(() => ({})),
       get(A() + "/wellness", { oldest: iso(addDays(today, -90)), newest: iso(today) }),
-      get(A() + "/events", { oldest: iso(addDays(today, -3)), newest: iso(addDays(today, 7)) }),
+      get(A() + "/events", { oldest: iso(addDays(mondayOf(today), -1)), newest: iso(addDays(today, 7)) }),
     ]);
     return { athlete: { sportSettings: athlete.sportSettings, icu_weight: athlete.icu_weight }, wellness, events, at: Date.now() };
   },
@@ -156,12 +156,18 @@ function demo() {
       vo2max: i % 5 === 0 ? 56 + Math.round(rnd() * 1.4) : null, weight: i % 3 === 0 ? +(70.4 + rnd() * 0.8).toFixed(1) : null, spO2: worn ? 95 + Math.round(rnd() * 3) : null,
       respiration: worn ? +(13 + rnd() * 2).toFixed(1) : null, stress: Math.round(22 + rnd() * 20) });
   }
-  const mk = (n, type, name, min, desc) => ({ category: "WORKOUT", start_date_local: iso(addDays(today, n)) + "T00:00:00", type, name, moving_time: min * 60, description: desc });
+  const mk = (n, type, name, min, desc) => ({ category: "WORKOUT", start_date_local: iso(addDays(today, n)) + "T00:00:00", type, name, moving_time: min * 60, description: desc, external_id: "garmin-coach-" + iso(addDays(today, n)) });
   const est = { weight: 70.8, ftp: 288, eftp: 288, ftp_set: 304, wkg: 4.07, p5: 356, p20: 266, vo2_bike: 61.2, vo2_garmin: 57, vdot_now: 48.6, vdot_peak: 53.5, thr_pace: 259, thr_pace_set: 255,
-    lthr_run: 171, lthr_ride: 166, lthr_set: 181, max_hr: 196,
+    lthr_run: 171, lthr_ride: 166, lthr_set: 181, max_hr: 196, ftp_peak: 301,
+    ftp_model: { cp: 305, w_prime: 22500, secs: 480, watts: 352, date: iso(addDays(today, -75)), decay: 0.94, lo: 279, hi: 297 },
     pred: { "5k": { now: 1226, peak: 1129, km: 5 }, "10k": { now: 2542, peak: 2341, km: 10 }, half: { now: 5631, peak: 5181, km: 21.0975 }, marathon: { now: 11723, peak: 10809, km: 42.195 } },
     paces: { easy: [346, 314], marathon: 278, threshold: 259, interval: 235, rep: 221 } };
-  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5 }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 } };
+  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 },
+    forecast: { run: { need_vdot: 53.9, weeks: 14.4, ready: iso(addDays(today, 101)), weeks_to_race: 18.3, margin: 3.9, status: "on track" },
+      bike: { target_w: 354, gap_w: 66, early: iso(addDays(today, 520)), late: iso(addDays(today, 890)), kg_for_goal_now: 57.6 },
+      focus: [{ t: "Run more often", w: "Your last 4 weeks had 114 / 51 / 121 / 0 run minutes. Consistent weeks matter more than any single session right now." },
+        { t: "Endurance over speed", w: "Your 5-10 km results are worth VO2max 54, your marathon only 50. Long runs and race-pace blocks close that gap." },
+        { t: "Bike: sustained power", w: "You can do 356 W for 5 minutes but only 229 W for an hour. Sweet-spot and longer threshold blocks raise FTP more than short efforts." }] } };
   const events = [
     mk(0, "Run", "VO2max 6x3' @ 3:55", 56, "Warmup\n- 15m 74-81% Pace\n- 4x 15s 110-116% Pace\n\nMain set 6x\n- 3m 107-111% Pace\n- 2m 64-70% Pace\n\nCooldown\n- 10m 74-81% Pace"),
     mk(1, "Run", "Z1 run with Eirik", 60, "- 60m 54-75% Pace\n\nTalking pace only. If you can't chat in full sentences, slow down."),
@@ -169,6 +175,7 @@ function demo() {
     mk(3, "Run", "Easy 50' + strides", 50, "- 43m 74-81% Pace\n\nStrides 6x\n- 20s 110-116% Pace\n- 50s 64-70% Pace"),
     mk(5, "Run", "Long run 85'", 85, "- 85m 74-81% Pace\n\nLong run is building up step by step from your recent runs."),
     mk(6, "Ride", "Endurance ride 50'", 50, "- 50m 57-68%"),
+    { category: "WORKOUT", start_date_local: iso(addDays(today, 5)) + "T00:00:00", type: "Run", name: "Long Run (old plan)", description: "22km easy." },
     { category: "NOTE", start_date_local: iso(today) + "T00:00:00", name: "Coach: VO2max 6x3' @ 3:55",
       description: "Neural net active: 335 days learned, tomorrow-readiness error 0.79 (linear model 0.77, naive guess 0.90).\n'VO2max 6x3' @ 3:55' -> predicted tomorrow -0.21 (±0.14), above floor -1.0.\n\n[data]" + JSON.stringify(data) },
   ];
@@ -228,6 +235,17 @@ function analyse(core) {
     weight: est.weight || core.athlete?.icu_weight || 70.8, note, est,
   };
 }
+// Race and goals come from the coach (config.toml) once it has run; the Settings values are the fallback.
+function goalOf(a) {
+  const g = a.note?.data?.goal || {};
+  return { race: g.race || cfg.raceName, date: g.date || cfg.race, target: g.time || cfg.target, wkg: g.wkg || parseFloat(cfg.wkg) || null, distance: g.distance || "marathon" };
+}
+const RACE_KM = { "5k": 5, "10k": 10, half: 21.0975, marathon: 42.195 };
+function splitWorkouts(events) {
+  const all = events.filter((e) => e.category === "WORKOUT");
+  const mine = all.filter((e) => (e.external_id || "").startsWith("garmin-coach-"));
+  return mine.length ? { wk: mine, other: all.filter((e) => !mine.includes(e)) } : { wk: all, other: [] };
+}
 const lastVal = (w, k) => { for (let i = w.length - 1; i >= 0; i--) if (w[i][k] != null) return { v: w[i][k], age: Math.round((today - pDate(w[i].id)) / 86400000) }; return null; };
 
 // ---------- charts ----------
@@ -250,13 +268,13 @@ function lineChart(series, { h: H = 90, w: W = 320, band = null } = {}) {
   return svg;
 }
 function niceMax(v) { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-function stackPlot(labels, series, { unit = "" } = {}) {
-  const W = 340, H = 120, B = 16, n = labels.length;
+function stackPlot(labels, series, { unit = "", mini = false } = {}) {
+  const W = mini ? 170 : 340, H = mini ? 80 : 120, B = 16, n = labels.length;
   const sums = labels.map((_, i) => series.reduce((a, x) => a + (x.values[i] || 0), 0));
   const max = niceMax(Math.max(...sums, 0.001));
   const svg = s("svg", { viewBox: `0 0 ${W} ${H + B}`, class: "plot" });
   [0.5, 1].forEach((f) => { const y = H - f * (H - 12); svg.append(s("line", { x1: 0, x2: W, y1: y, y2: y, stroke: "var(--sep)", "stroke-width": 0.6 }), s("text", { x: W, y: y - 3, "text-anchor": "end" }, `${num(max * f, max * f < 10 && max * f % 1 ? 1 : 0)} ${unit}`)); });
-  const gap = n > 14 ? 3 : 5, bw = (W - gap * (n - 1)) / n;
+  const gap = mini ? 2.5 : n > 14 ? 3 : 5, bw = (W - gap * (n - 1)) / n;
   labels.forEach((lab, i) => {
     let y = H; const x = i * (bw + gap);
     series.forEach((ser) => { const v = ser.values[i] || 0; if (!v) return; const bh = (v / max) * (H - 12); y -= bh; svg.append(s("rect", { x, y, width: bw, height: bh, rx: Math.min(3, bw / 3), fill: ser.color, opacity: i === n - 1 ? 1 : 0.8 })); });
@@ -359,7 +377,7 @@ const WELL = [
 ];
 async function renderToday(root) {
   const core = await need("core"), a = analyse(core);
-  const raceDate = pDate(cfg.race), daysTo = Math.round((raceDate - today) / 86400000);
+  const G = goalOf(a), raceDate = pDate(G.date), daysTo = Math.round((raceDate - today) / 86400000);
   const sc = a.score, L = a.latest;
   const color = sc == null ? "var(--muted)" : sc >= 65 ? "var(--green)" : sc >= 45 ? "var(--teal)" : sc >= 30 ? "var(--orange)" : "var(--red)";
   const status = sc == null ? "Waiting for data" : sc >= 65 ? "Ready to train" : sc >= 45 ? "Normal day" : sc >= 30 ? "Take it easier" : "Recovery day";
@@ -375,7 +393,7 @@ async function renderToday(root) {
       h("div", { class: "ring-wrap" }, ring((sc ?? 0) / 100, color), h("div", { class: "ring-center" }, h("div", {}, h("b", {}, sc ?? "–"), h("span", {}, "Readiness")))),
       h("div", {}, h("p", { class: "status" }, status),
         h("p", { class: "muted small", style: "margin:0" }, sc == null ? "Wear your watch at night so HRV, resting HR and sleep can sync." : a.dayIsToday ? "From last night's HRV, resting HR and sleep vs your own 28-day baseline." : `Latest day with data: ${ago(Math.round((today - pDate(L.id)) / 86400000))}.`),
-        h("div", { style: "margin-top:10px" }, h("span", { class: "pill" }, icon("flag", "var(--pink)"), daysTo >= 0 ? `${daysTo} days to ${cfg.raceName}` : `${cfg.raceName} done`)))),
+        h("div", { style: "margin-top:10px" }, h("span", { class: "pill" }, icon("flag", "var(--pink)"), daysTo >= 0 ? `${daysTo} days to ${G.race}` : `${G.race} done`)))),
     h("div", { class: "stats" },
       h("div", { class: "stat" }, h("div", { class: "k" }, "HRV"), h("div", { class: "v" }, L.hrv != null ? Math.round(L.hrv) : "–", h("small", {}, " ms")), delta(L.hrv, a.base.hrv, false, " ms")),
       h("div", { class: "stat" }, h("div", { class: "k" }, "Resting HR"), h("div", { class: "v" }, L.restingHR ?? "–", h("small", {}, " bpm")), delta(L.restingHR, a.base.rhr, true, "")),
@@ -384,7 +402,7 @@ async function renderToday(root) {
   const more = WELL.map((m) => ({ m, l: lastVal(a.w, m.k) })).filter((x) => x.l && x.l.age <= 14);
   if (more.length) out.push(h("div", { class: "tiles", style: "margin-bottom:12px" }, more.slice(0, 9).map(({ m, l }) => tile(m.n, num(l.v, m.d || 0), m.u, ago(l.age)))));
 
-  const wk = core.events.filter((e) => e.category === "WORKOUT");
+  const { wk, other } = splitWorkouts(core.events);
   const todayW = wk.find((e) => e.start_date_local.slice(0, 10) === iso(today));
   const why = a.note && a.note.date === iso(today) ? a.note.why : null;
   out.push(title("Today's session"), workoutCard(todayW, a, why));
@@ -400,12 +418,24 @@ async function renderToday(root) {
       h("div", { class: "dm" }, e ? fmtDur((e.moving_time || 0) / 60).replace(" min", "′") : "Rest"));
     week.append(btn);
   }
-  const planned = wk.filter((e) => pDate(e.start_date_local) >= today).reduce((t, e) => t + (e.moving_time || 0) / 3600, 0);
-  out.push(week, detail, h("p", { class: "muted small center" }, `${num(planned, 1)} h planned · replanned every morning from your recovery`));
-  const latest = h("div", {});
-  out.push(latest);
+  out.push(week, detail, h("p", { class: "muted small center" }, "Replanned every morning from your recovery and what you actually did"));
+  const upcoming = other.filter((e) => pDate(e.start_date_local) >= today);
+  if (upcoming.length) out.push(h("div", { class: "banner" }, h("b", {}, "Other workouts in your calendar"), h("div", {}, `${upcoming.length} planned workout${upcoming.length > 1 ? "s" : ""} not made by the coach (${upcoming.slice(0, 3).map((e) => `${WD[pDate(e.start_date_local).getDay()]}: ${e.name}`).join(", ")}). They also go to your watch. Delete them in Intervals.icu if you want only the coach's plan.`)));
+  const weekBox = h("div", {}), latest = h("div", {});
+  out.push(weekBox, latest);
   root.replaceChildren(...out);
   need("acts").then((acts) => {
+    const m0 = mondayOf(today), sun = addDays(m0, 6);
+    const done = acts.list.filter((x) => pDate(x.start_date_local) >= m0);
+    const hrs = (sp) => done.filter((x) => !sp || sportOf(x.type) === sp).reduce((t, x) => t + (x.moving_time || 0) / 3600, 0);
+    const kmRun = done.filter((x) => sportOf(x.type) === "run").reduce((t, x) => t + (x.distance || 0) / 1000, 0);
+    const inWeek = wk.filter((e) => pDate(e.start_date_local) >= m0 && pDate(e.start_date_local) <= sun);
+    const plannedH = inWeek.reduce((t, e) => t + (e.moving_time || 0) / 3600, 0), left = inWeek.filter((e) => pDate(e.start_date_local) > today).length;
+    const target = Math.max(plannedH, hrs(), 0.1);
+    weekBox.replaceChildren(title("This week", `${WD[1]}–${WD[0]}`), card(
+      h("div", { class: "grid2", style: "grid-template-columns:repeat(3,1fr);gap:8px" }, statBox("Done", `${num(hrs(), 1)} h`), statBox("Run", `${num(kmRun)} km`), statBox("Sessions left", left)),
+      h("div", { class: "zonebar", style: "margin-top:12px" }, h("div", { style: `width:${(hrs("run") / target) * 100}%;background:${SPORT_COLOR.run}` }), h("div", { style: `width:${(hrs("ride") / target) * 100}%;background:${SPORT_COLOR.ride}` }), h("div", { style: `width:${(hrs("other") / target) * 100}%;background:${SPORT_COLOR.other}` })),
+      h("div", { class: "muted small" }, plannedH ? `${num(hrs(), 1)} of about ${num(plannedH, 1)} h the coach planned this week` : "No coach plan for this week yet")));
     const recent = [...acts.list].sort((x, y) => y.start_date_local.localeCompare(x.start_date_local)).slice(0, 3);
     if (recent.length) latest.replaceChildren(title("Latest sessions", "tap for details"), h("section", { class: "card list" }, recent.map(actItem)));
   }).catch(() => {});
@@ -430,6 +460,21 @@ function weekly(list, nWeeks = 12) {
     const sp = sportOf(x.type); weeks[idx].h[sp] += (x.moving_time || 0) / 3600; weeks[idx].km[sp] += (x.distance || 0) / 1000; weeks[idx].load += x.icu_training_load || 0;
   }
   return weeks;
+}
+function intensityCard(list) {
+  const since = addDays(today, -28), z = [0, 0, 0];
+  for (const x of list) {
+    if (pDate(x.start_date_local) < since) continue;
+    (x.icu_hr_zone_times || []).forEach((v, i) => { const sec = typeof v === "number" ? v : v?.secs || 0; z[i <= 1 ? 0 : i === 2 ? 1 : 2] += sec; });
+  }
+  const tot = z[0] + z[1] + z[2];
+  if (!tot) return null;
+  const pct = z.map((v) => Math.round((v / tot) * 100)), cols = ["var(--green)", "var(--yellow)", "var(--red)"];
+  const verdict = pct[2] < 8 ? "Very little hard work. The plan adds VO2max and threshold sessions every week." : pct[1] > 30 ? "A lot of medium effort. Keep easy days truly easy so the hard days can be hard." : pct[2] > 25 ? "A lot of hard work. Watch your recovery." : "A healthy mix: mostly easy, some hard.";
+  return card(head("heart", "var(--red)", "Intensity mix", "last 4 weeks, by heart rate"),
+    h("div", { class: "zonebar" }, pct.map((p, i) => h("div", { style: `width:${p}%;background:${cols[i]}` }))),
+    legend([cols[0], `Easy ${pct[0]}%`], [cols[1], `Medium ${pct[1]}%`], [cols[2], `Hard ${pct[2]}%`]),
+    h("p", { class: "muted small", style: "margin:8px 0 0" }, verdict));
 }
 async function renderTrends(root) {
   const core = await need("core"), a = analyse(core), out = [];
@@ -463,9 +508,10 @@ async function renderTrends(root) {
         stackPlot(labels, [{ values: wks.map((w) => w.h.run), color: SPORT_COLOR.run }, { values: wks.map((w) => w.h.ride), color: SPORT_COLOR.ride }, { values: wks.map((w) => w.h.other), color: SPORT_COLOR.other }], { unit: "h" }),
         legend([SPORT_COLOR.run, "Run"], [SPORT_COLOR.ride, "Ride"], [SPORT_COLOR.other, "Other"]), h("p", { class: "muted small", style: "margin:8px 0 0" }, `Average of the 4 weeks before: ${num(avg(tot), 1)} h`)),
       h("div", { class: "grid2", style: "margin-bottom:12px" },
-        card(head("run", SPORT_COLOR.run, "Run km"), h("div", { class: "big" }, num(cur.km.run), h("small", {}, " km")), h("div", { class: "muted small" }, `avg ${num(avg((w) => w.km.run))} km`), stackPlot(none, [{ values: wks.map((w) => w.km.run), color: SPORT_COLOR.run }], { unit: "km" })),
-        card(head("ride", SPORT_COLOR.ride, "Ride km"), h("div", { class: "big" }, num(cur.km.ride), h("small", {}, " km")), h("div", { class: "muted small" }, `avg ${num(avg((w) => w.km.ride))} km`), stackPlot(none, [{ values: wks.map((w) => w.km.ride), color: SPORT_COLOR.ride }], { unit: "km" }))),
-      card(head("bolt", "var(--pink)", "Training load per week", `this week ${num(cur.load)}`), stackPlot(labels, [{ values: wks.map((w) => w.load), color: "var(--pink)" }], {})));
+        card(head("run", SPORT_COLOR.run, "Run km"), h("div", { class: "big" }, num(cur.km.run), h("small", {}, " km")), h("div", { class: "muted small" }, `avg ${num(avg((w) => w.km.run))} km`), stackPlot(none, [{ values: wks.map((w) => w.km.run), color: SPORT_COLOR.run }], { unit: "km", mini: true })),
+        card(head("ride", SPORT_COLOR.ride, "Ride km"), h("div", { class: "big" }, num(cur.km.ride), h("small", {}, " km")), h("div", { class: "muted small" }, `avg ${num(avg((w) => w.km.ride))} km`), stackPlot(none, [{ values: wks.map((w) => w.km.ride), color: SPORT_COLOR.ride }], { unit: "km", mini: true }))),
+      card(head("bolt", "var(--pink)", "Training load per week", `this week ${num(cur.load)}`), stackPlot(labels, [{ values: wks.map((w) => w.load), color: "var(--pink)" }], {})),
+      intensityCard(acts.list));
   }).catch((e) => volume.replaceChildren(card(h("p", { class: "error" }, e.message))));
   return core.at;
 }
@@ -473,21 +519,42 @@ async function renderTrends(root) {
 // ---------- PERFORMANCE ----------
 async function renderPerf(root) {
   const core = await need("core"), a = analyse(core), e = a.est, out = [];
-  const goalW = parseFloat(cfg.wkg) || 5, has = !!(e && e.vdot_now);
+  const G = goalOf(a), goalW = G.wkg || 5, has = !!(e && e.vdot_now), km = RACE_KM[G.distance] || 42.195, rk = G.distance in (e.pred || {}) ? G.distance : "marathon";
   if (!has) out.push(h("div", { class: "banner" }, "Your estimates appear here after the coach's next morning run."));
   else {
-    const p = e.pred, tgt = parseTime(cfg.target);
+    const p = e.pred, tgt = parseTime(G.target);
     out.push(title("Your numbers", "from your best efforts"), h("div", { class: "tiles two", style: "margin-bottom:12px" },
       tile("VO2max · running", num(e.vdot_now, 1), "", `best this year ${num(e.vdot_peak, 1)}${e.vo2_garmin ? ` · Garmin ${num(e.vo2_garmin)}` : ""}`),
       tile("VO2max · cycling", num(e.vo2_bike, 1), "", e.p5 ? `from 5-min power ${num(e.p5)} W` : ""),
-      tile("FTP", num(e.ftp), "W", `${num(e.wkg, 2)} W/kg · goal ${goalW}`, h("div", { class: "progress" }, h("div", { style: `width:${Math.min(100, (e.wkg / goalW) * 100).toFixed(0)}%;background:var(--orange)` }))),
+      tile("FTP · coach's model", num(e.ftp), "W", `${num(e.wkg, 2)} W/kg · goal ${goalW}`, h("div", { class: "progress" }, h("div", { style: `width:${Math.min(100, (e.wkg / goalW) * 100).toFixed(0)}%;background:var(--orange)` }))),
       tile("Threshold pace", fmtPace(e.thr_pace), "/km", e.thr_pace_set ? `set in Intervals.icu ${fmtPace(e.thr_pace_set)}` : ""),
       tile("Threshold HR · run", num(e.lthr_run), "bpm", `ride ${num(e.lthr_ride)} · max ${num(e.max_hr)}`),
       tile("Weight", num(e.weight, 1), "kg", `${goalW} W/kg = ${num(goalW * e.weight)} W`)));
     const row = (name, k, hl) => h("tr", { class: hl ? "hl" : "" }, h("td", {}, name), h("td", {}, fmtClock(p[k].now), h("small", {}, fmtPace(p[k].now / p[k].km) + " /km")), h("td", {}, fmtClock(p[k].peak), h("small", {}, fmtPace(p[k].peak / p[k].km) + " /km")));
-    out.push(title("Race predictions"), card(h("table", { class: "table" }, h("tr", {}, h("th", {}, ""), h("th", {}, "Now"), h("th", {}, "At this year's best")), row("5 km", "5k"), row("10 km", "10k"), row("Half", "half"), row("Marathon", "marathon", true)),
-      h("div", { class: "progress" }, h("div", { style: `width:${Math.max(4, Math.min(100, 100 - ((p.marathon.now - tgt) / (0.12 * tgt)) * 100)).toFixed(0)}%;background:var(--pink)` })),
-      h("p", { class: "muted small", style: "margin:4px 0 0" }, `Goal ${cfg.target} (${fmtPace(tgt / 42.195)} /km): ${p.marathon.now > tgt ? fmtClock(p.marathon.now - tgt) + " still to find" : "on target"}. These are equivalent times; the marathon one assumes full endurance.`)));
+    out.push(title("Race predictions"), card(h("table", { class: "table" }, h("tr", {}, h("th", {}, ""), h("th", {}, "Now"), h("th", {}, "At this year's best")), row("5 km", "5k", rk === "5k"), row("10 km", "10k", rk === "10k"), row("Half", "half", rk === "half"), row("Marathon", "marathon", rk === "marathon")),
+      h("div", { class: "progress" }, h("div", { style: `width:${Math.max(4, Math.min(100, 100 - ((p[rk].now - tgt) / (0.12 * tgt)) * 100)).toFixed(0)}%;background:var(--pink)` })),
+      h("p", { class: "muted small", style: "margin:4px 0 0" }, `${G.race} goal ${G.target} (${fmtPace(tgt / km)} /km): ${p[rk].now > tgt ? fmtClock(p[rk].now - tgt) + " still to find" : "on target"}. These are equivalent times; the marathon one assumes full endurance.`)));
+  }
+  const fc = a.note?.data?.forecast;
+  if (has && fc) {
+    const r = fc.run, col = r.status === "on track" ? "var(--green)" : r.status === "tight" ? "var(--orange)" : "var(--red)";
+    const dstr = (x) => pDate(x).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+    const kids = [h("div", { class: "card-head" }, icon("flag", "var(--pink)"), G.race, h("span", { class: "right", style: `color:${col};font-weight:700` }, r.status)),
+      h("p", { style: "margin:0 0 6px" }, `Goal ${G.target} needs a running VO2max of about ${num(r.need_vdot, 1)}. You are at ${num(e.vdot_now, 1)}.`),
+      h("div", { class: "progress" }, h("div", { style: `width:${Math.max(4, Math.min(100, r.weeks_to_race > 0 ? (r.weeks / r.weeks_to_race) * 100 : 100)).toFixed(0)}%;background:${col}` })),
+      h("p", { class: "muted small", style: "margin:4px 0 0" }, `The bar shows time needed against time left: about ${num(r.weeks)} weeks of consistent training needed, ${num(r.weeks_to_race)} weeks until the race. ${r.margin >= 0 ? `That leaves ${num(r.margin)} weeks of margin.` : `That is ${num(-r.margin)} weeks short, so the goal is at risk.`}`)];
+    out.push(title("Goal forecast", "rough model"), card(kids));
+    if (fc.bike) out.push(card(head("bolt", "var(--orange)", `${goalW} W/kg on the bike`, `${num(fc.bike.gap_w)} W to go`),
+      h("p", { style: "margin:0 0 4px" }, `Target ${num(fc.bike.target_w)} W. Earliest around ${dstr(fc.bike.early)}, more likely by ${dstr(fc.bike.late)}.`),
+      h("p", { class: "muted small", style: "margin:0" }, `The bike is on maintenance until the race; the real FTP block starts after it. At ${num(fc.bike.kg_for_goal_now, 1)} kg today's power would already be ${goalW} W/kg.`)));
+    if ((fc.focus || []).length) out.push(title("What to work on"), card(fc.focus.map((x, i) => h("div", { class: "step", style: "align-items:flex-start" }, h("span", { class: "rep", style: "margin-top:2px" }, i + 1), h("div", {}, h("b", {}, x.t), h("div", { class: "muted small" }, x.w))))));
+  }
+  if (has && e.ftp_model) {
+    const m = e.ftp_model;
+    out.push(title("How your FTP is estimated"), card(
+      h("p", { style: "margin:0 0 6px" }, `${num(e.ftp)} W (likely ${num(m.lo)}–${num(m.hi)} W)`),
+      h("p", { class: "muted small", style: "margin:0" }, `The coach fits its own critical-power curve on top of your best efforts of the last 90 days. The effort that sets it: ${num(m.watts)} W for ${Math.round(m.secs / 60)} min${m.date ? " on " + pDate(m.date).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}. That gives a critical power of ${num(m.cp)} W with ${num(m.w_prime / 1000, 1)} kJ in reserve; FTP is 96% of it${m.decay < 0.995 ? `, reduced ${Math.round((1 - m.decay) * 100)}% because your training load has dropped since` : ""}.`),
+      h("p", { class: "muted small", style: "margin:8px 0 0" }, `For comparison: Intervals.icu estimates ${num(e.eftp)} W and your setting there is ${num(e.ftp_set)} W. Level of your best efforts this year: ${num(e.ftp_peak)} W. A 20-minute test makes this much more certain.`)));
   }
   const curveBox = h("div", {}, h("div", { class: "skeleton" }));
   out.push(title("Power curve", "cycling"), curveBox);
@@ -545,8 +612,8 @@ async function renderHistory(root) {
     stackPlot(MON, [{ values: month("run", hrs), color: SPORT_COLOR.run }, { values: month("ride", hrs), color: SPORT_COLOR.ride }, { values: month("other", hrs), color: SPORT_COLOR.other }], { unit: "h" }),
     legend([SPORT_COLOR.run, "Run"], [SPORT_COLOR.ride, "Ride"], [SPORT_COLOR.other, "Other"])));
   out.push(h("div", { class: "grid2", style: "margin-bottom:12px" },
-    card(head("run", SPORT_COLOR.run, "Run km / month"), stackPlot(alt, [{ values: month("run", km), color: SPORT_COLOR.run }], { unit: "km" })),
-    card(head("ride", SPORT_COLOR.ride, "Ride km / month"), stackPlot(alt, [{ values: month("ride", km), color: SPORT_COLOR.ride }], { unit: "km" }))));
+    card(head("run", SPORT_COLOR.run, "Run km / month"), stackPlot(alt, [{ values: month("run", km), color: SPORT_COLOR.run }], { unit: "km", mini: true })),
+    card(head("ride", SPORT_COLOR.ride, "Ride km / month"), stackPlot(alt, [{ values: month("ride", km), color: SPORT_COLOR.ride }], { unit: "km", mini: true }))));
   const all = [...acts.list].sort((x, y) => y.start_date_local.localeCompare(x.start_date_local)).filter((x) => histFilter === "all" || sportOf(x.type) === histFilter);
   out.push(h("div", { class: "section-title" }, "Sessions", seg([["all", "All"], ["run", "Run"], ["ride", "Ride"]], histFilter, (k) => { histFilter = k; histShown = 30; })));
   out.push(h("section", { class: "card list" }, all.slice(0, histShown).map(actItem), all.length ? null : h("p", { class: "muted" }, "No sessions yet.")));
@@ -591,7 +658,7 @@ async function openActivity(x) {
       const st = (t) => (streams.find((q) => q.type === t) || {}).data;
       const hr = st("heartrate"), wt = st("watts"), vel = st("velocity_smooth"), alt = (st("altitude") || []).filter((v) => v != null);
       if (hr) kids.push(title("Heart rate"), card(lineChart([{ values: downsample(hr), color: "var(--red)", area: true }], { h: 80 })));
-      if (wt) kids.push(title("Power"), card(lineChart([{ values: downsample(wt, 120), color: "var(--orange)", area: true }], { h: 80 })));
+      if (wt && sp !== "run") kids.push(title("Power"), card(lineChart([{ values: downsample(wt, 120), color: "var(--orange)", area: true }], { h: 80 })));
       else if (vel) kids.push(title(sp === "run" ? "Pace (higher = faster)" : "Speed"), card(lineChart([{ values: downsample(vel, 120), color: SPORT_COLOR[sp], area: true }], { h: 80 })));
       if (alt.length > 10 && Math.max(...downsample(alt)) - Math.min(...downsample(alt)) > 15) kids.push(title("Elevation"), card(lineChart([{ values: downsample(alt), color: "var(--muted)", area: true }], { h: 60 })));
     }
