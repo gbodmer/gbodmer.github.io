@@ -154,7 +154,7 @@ def weekly_review(past_events: list[dict], activities: list[dict], wellness: lis
     c1, c0 = ctl.get(end.isoformat()), ctl.get((start - dt.timedelta(days=1)).isoformat())
     fb = [x for x in (_rpe(a) for a in acts) if x]
     comp = len(done) / len(planned) if planned else None
-    verdict = ("The coach started planning during this week." if comp is None else
+    verdict = ("There was no coach plan yet for that week, so this is just what you did." if comp is None else
                "Strong week: you did what was planned." if comp >= 0.85 else
                "Solid week with a few gaps." if comp >= 0.6 else
                "Patchy week. Consistency is the first thing to fix.")
