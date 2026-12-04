@@ -10,7 +10,7 @@ import datetime as dt
 import json
 
 from . import estimates, light
-from .settings import jsonable, sanitize
+from .settings import jsonable, sanitize, day_adjust
 from .athlete import build_paces, fmt_pace, fmt_time
 from .plan import DAYS, outline, phase_for, planned_session
 from .workouts import FAMILY, HARD, Session, downgrade, reduce, render
@@ -42,7 +42,15 @@ def hrv_status(wellness: list[dict], today: dt.date) -> dict | None:
             "status": "low" if now < lo else "high" if now > hi else "normal"}
 
 
-def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today: dt.date) -> list[dict]:
+def _mind(row: dict) -> int | None:
+    """How tired your head is, 1 (fresh) to 4 (drained). Stored in the subjective
+    "fatigue" field of Intervals.icu wellness; Garmin's 0-100 stress score is a
+    different thing and is not used here."""
+    v = row.get("fatigue")
+    return int(v) if isinstance(v, (int, float)) and 1 <= v <= 4 else None
+
+
+def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today: dt.date, wellness: list[dict] | None = None) -> list[dict]:
     """Signs that training is piling up faster than you absorb it, in three
     groups: recovery (HRV, readiness), load, and how sessions felt. One group
     is normal life; two different groups together bring easy days forward."""
@@ -70,15 +78,33 @@ def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today:
                  if (today - dt.timedelta(days=7)).isoformat() <= (a.get("start_date_local") or "")[:10] < today.isoformat() and (_rpe(a) or 0) >= 9}
     if len(very_hard) >= 2:
         out.append({"g": "felt", "t": f"{len(very_hard)} sessions this week felt close to all-out"})
+    since = (today - dt.timedelta(days=5)).isoformat()
+    heavy_head = [r for r in wellness or [] if since < r.get("id", "") <= today.isoformat() and (_mind(r) or 0) >= 3]
+    if len(heavy_head) >= 3:
+        out.append({"g": "mind", "t": f"your head was tired on {len(heavy_head)} of the last 5 days"})
     return out
 
 
-def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Session, list[str]]:
+def decide(s: Session, state, model, floor: float, paces, phase, wanted: bool = False) -> tuple[Session, list[str]]:
     why: list[str] = []
     r = state.get("readiness")
     r = 0.0 if _nan(r) else float(r)
     sleep = state.get("sleep_h")
     wrecked = r < -1.5 or (not _nan(sleep) and sleep < 5)
+
+    if wanted and s.hard and not s.fixed and not wrecked:
+        # you chose intervals yourself: the coach keeps them, and only shortens them when you are clearly tired
+        ctl, atl = state.get("ctl"), state.get("atl")
+        jump = not _nan(ctl) and not _nan(atl) and ctl >= 15 and atl / ctl > 1.5
+        if (r < -0.75 or jump) and s.scale >= 1:
+            s = reduce(s, paces, phase)
+            why.append("You asked for intervals. " + (f"Readiness {r:+.1f} is low" if r < -0.75 else "Your last week was a big jump in load")
+                       + ", so it is the shorter version.")
+        else:
+            why.append("You asked for intervals today: kept as you chose.")
+        mean, spread = model.what_if(state, [s.load])
+        why.append(f"'{s.name}' -> predicted tomorrow {mean[0]:+.2f} (±{spread[0]:.2f}).")
+        return s, why
 
     if s.fixed:
         why.append("Fixed session: planned around it, never changed by the coach.")
@@ -422,23 +448,35 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
 
     race = dt.date.fromisoformat(cfg["goal"]["race_date"])
     phase, weeks_out = phase_for(today, race)
-    signs = strain_signals(activities, state, hrv, today) if live else []
+    wish = day_adjust(cfg, today).get("want")
+    mind = next((_mind(r) for r in wellness if r.get("id") == today.isoformat()), None)
+    mind_note = None
+    if live and mind and mind >= 4 and not wish:
+        # mentally drained: hard work feels harder and goes worse, so today is easy and the session moves to a later day
+        cfg.setdefault("_auto", []).append({"from": today, "want": "easy", "want_note": "Your head is drained today"})
+        mind_note = "You said your head is drained: today is easy, and the hard session moves to a later day if one is free."
+    signs = strain_signals(activities, state, hrv, today, wellness) if live else []
     strain = [x["t"] for x in signs]
     ease_note = None
     if len({x["g"] for x in signs}) >= 2 and phase in ("base", "build", "peak") and (race - today).days > 10:
         # two or more warning signs at once: three easier days now, instead of waiting for the planned easy week
-        cfg["_auto_ease"] = {"from": today, "to": today + dt.timedelta(days=2), "intensity": "none", "volume_scale": 0.8,
-                             "note": "Easier day set by the coach: " + "; ".join(strain) + ". Normal training returns when these clear."}
+        cfg.setdefault("_auto", []).append({"from": today, "to": today + dt.timedelta(days=2), "intensity": "none", "volume_scale": 0.8,
+                                            "note": "Easier day set by the coach: " + "; ".join(strain) + ". Normal training returns when these clear."})
         ease_note = "Easy days brought forward (today and the next two): " + "; ".join(strain) + "."
     plan = [planned_session(today + dt.timedelta(days=i), cfg, paces) for i in range(mcfg.get("plan_days", 7))]
     extra0 = plan[0].extra
     yday = today - dt.timedelta(days=1)
-    if live and plan[0].hard and plan[0].kind not in ("race", "long", "long_mp", "long_ff", "test_5k", "ride_test") \
+    if live and wish != "hard" and plan[0].hard and plan[0].kind not in ("race", "long", "long_mp", "long_ff", "test_5k", "ride_test") \
             and unplanned_hard(activities, yday) and not planned_session(yday, cfg, paces).hard:
         plan[0] = downgrade(plan[0], paces, phase)
         extra_note = "You added a hard session yesterday that was not in the plan, so today's quality session becomes easy."
-    moved = move_missed(plan, activities, today, cfg, paces, phase) if live and not extra_note and not ease_note else None
-    plan[0], why = decide(plan[0], state, model, mcfg.get("readiness_floor", -1.0), paces, phase)
+    moved = move_missed(plan, activities, today, cfg, paces, phase) if live and not extra_note and not ease_note and not wish and not mind_note else None
+    if live and mind == 3 and plan[0].hard and not wish and plan[0].kind not in ("race", "test_5k", "ride_test"):
+        plan[0] = reduce(plan[0], paces, phase)
+        mind_note = "You said your head is tired: same session, with less hard work."
+    plan[0], why = decide(plan[0], state, model, mcfg.get("readiness_floor", -1.0), paces, phase, wanted=wish == "hard")
+    if mind_note:
+        why.insert(0, mind_note)
     if ease_note:
         why.insert(0, ease_note)
     # mark the sessions that matter most, so a busy week loses the right ones
@@ -483,7 +521,7 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
-            "hrv": hrv, "strain": strain, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
+            "hrv": hrv, "strain": strain, "mind": mind, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
     review = None
     try:

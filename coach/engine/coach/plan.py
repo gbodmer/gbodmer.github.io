@@ -87,6 +87,8 @@ def plan_week(monday: dt.date, cfg: dict, paces: Paces) -> list[Session]:
     out = _ramp(out, monday, cfg, paces, phase)
     _add_intensity(out, cfg, paces, phase, weeks_out)
     _limit_hard(out, cfg, paces, phase)
+    _apply_wishes(out, cfg, paces, phase, weeks_out)
+    _no_bike_days(out, monday, cfg, paces, phase)
     _add_strength(out, cfg, paces, phase, weeks_out, race)
     return out
 
@@ -99,6 +101,119 @@ def _cap(cfg: dict, i: int, day: dt.date) -> tuple[int, bool]:
     if a.get("max_minutes") is not None:
         return int(a["max_minutes"]), False
     return int(cfg["availability"].get(DAYS[i], 0)), False
+
+
+def _no_bike_days(out: list[Session], monday: dt.date, cfg: dict, paces: Paces, phase: str) -> None:
+    """Days without a bike (travel): rides become easy runs while your running
+    has room for them this week, and rest days once it does not."""
+    easy_min = int(cfg.get("plan", {}).get("easy_minutes", 50))
+    rec = cfg.get("_recent")
+    room = 10 ** 6
+    if rec and phase not in ("taper", "post"):
+        k = max(0, (monday - rec["week_start"]).days // 7)
+        room = rec["run_budget"] * 1.2 ** k + 15 - sum(s.minutes for s in out if s.sport == "Run" and s.kind not in ("rest", "race"))
+    for i, s in enumerate(out):
+        if s.sport != "Ride" or s.fixed or day_adjust(cfg, s.date).get("bike") is not False:
+            continue
+        cap, _ = _cap(cfg, i, s.date)
+        m = int(min(easy_min, cap, room))
+        new = Session(s.date, "easy", m) if m >= 25 else Session(s.date, "rest", 0)
+        new.notes.append("No bike on this day: an easy run instead." if m >= 25 else
+                         "No bike on this day, and more running would be too big a jump this week: rest.")
+        out[i] = render(new, paces, phase)
+        room -= m if m >= 25 else 0
+
+
+EASYISH = ("easy", "easy_strides", "recovery", "ride_z2", "ride_recovery")
+LONGS = ("long", "long_mp", "long_ff")
+
+
+def _apply_wishes(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int) -> None:
+    """"Today I want easy" / "today I want intervals". The week keeps its content
+    where it can: the session you skip moves to a later free day, and the
+    intervals you pull forward leave their old day easy. Fixed sessions, the
+    race and days set to no-intensity are never touched."""
+    pcfg = cfg.get("plan", {})
+    rest_days = set(pcfg.get("rest_days", []))
+    easy_min = int(pcfg.get("easy_minutes", 50))
+    wd = lambda i: out[i].date.strftime("%A")
+
+    def make(i: int, kind: str, src: Session | None = None, minutes: int | None = None, scale: float = 1.0) -> Session:
+        cap, exact = _cap(cfg, i, out[i].date)
+        m = minutes if minutes is not None else (src.minutes if src else easy_min)
+        m = int(cap if exact and kind != "rest" else max(20, min(m, cap or m)))
+        new = Session(out[i].date, kind, 0 if kind == "rest" else m, mp_minutes=src.mp_minutes if src else 0,
+                      level=src.level if src else 0, bonus=src.bonus if src else False, variant=weeks_out % 2, fill=exact,
+                      scale=scale)
+        return render(new, paces, phase)
+
+    def free(j: int) -> bool:
+        a = day_adjust(cfg, out[j].date)
+        return not (out[j].fixed or out[j].kind == "race" or a.get("want") or a.get("rest") or a.get("intensity") == "none")
+
+    def clash(j: int, skip: int) -> bool:           # would a hard session on day j sit next to another hard one?
+        return any(0 <= k < 7 and k != skip and out[k].hard for k in (j - 1, j + 1))
+
+    def move_later(i: int) -> int | None:
+        """Find a later day this week that can take session i, put it there, return that day."""
+        s = out[i]
+        big = s.kind in LONGS or s.kind == "ride_long"
+        for j in range(i + 1, 7):
+            t = out[j]
+            cap, _ = _cap(cfg, j, t.date)
+            # an easy day can take it; so can the week's extra session, which matters less than a planned one
+            fits = t.kind in EASYISH or (s.kind in LONGS and t.kind == "ride_long") or (t.bonus and not s.bonus and not big)
+            if not free(j) or DAYS[j] in rest_days or not fits or cap < (s.minutes if big else 30) \
+                    or (s.hard and not t.hard and clash(j, i)):
+                continue
+            out[j] = make(j, s.kind, s, minutes=min(s.minutes, cap))
+            return j
+        return None
+
+    first = out[0].date
+    carry = day_adjust(cfg, first - dt.timedelta(days=1)).get("want") == "hard"     # intervals chosen on Sunday
+    for i in range(7):
+        s = out[i]
+        adj = day_adjust(cfg, s.date)
+        want = adj.get("want") or ("easy" if i == 0 and carry and s.hard and s.kind not in LONGS else None)
+        asked = adj.get("want_note") or ("You chose intervals yesterday" if not adj.get("want") else "You asked for an easy day")
+        if not want or s.fixed or s.kind == "race":
+            continue
+        if want == "easy":
+            if s.kind == "rest":
+                out[i] = make(i, "easy")
+                out[i].notes.append("You asked for an easy session on your rest day.")
+            elif s.hard or s.kind in LONGS or s.kind == "ride_long":
+                j = move_later(i)
+                out[i] = make(i, "easy")
+                out[i].notes.append(f"{asked}. " + (f"'{s.name}' moves to {wd(j)}." if j is not None
+                                                     else f"'{s.name}' has no free day left this week and is dropped."))
+                if j is not None:
+                    out[j].notes.append(f"Moved here from {wd(i)}.")
+        elif want == "hard" and not s.hard and s.kind not in LONGS:
+            cap, _ = _cap(cfg, i, s.date)
+            if adj.get("intensity") == "none" or cap < 30:
+                s.notes.append("You asked for intervals, but this day is set to easy only or is too short.")
+                continue
+            j = next((k for k in range(i + 1, 7) if out[k].hard and out[k].kind not in LONGS and free(k)), None)
+            if j is not None:                       # pull the next quality session forward, leave its day easy
+                h = out[j]
+                out[i] = make(i, h.kind, h, minutes=min(h.minutes, cap))
+                out[j] = make(j, "rest" if s.kind == "rest" else s.kind, None if s.kind == "rest" else s,
+                              minutes=None if s.kind == "rest" else s.minutes)
+                out[i].notes.append(f"You asked for intervals: pulled forward from {wd(j)}, which is now easy.")
+                out[j].notes.append(f"Easy now: you did this day's session on {wd(i)}.")
+            else:                                   # nothing left to pull forward: an extra session, and no hard day after it
+                ride = s.sport == "Ride" and cfg.get("sports", {}).get("bike", True)
+                kind = BIKE_VO2[weeks_out % 4] if ride else ("vo2" if weeks_out % 2 else "threshold")
+                after_hard = i > 0 and out[i - 1].hard     # straight after a hard day it is a shorter version
+                out[i] = make(i, kind, minutes=min(cap, int(pcfg.get("quality_minutes", 75))), scale=0.7 if after_hard else 1.0)
+                out[i].notes.append("You asked for intervals: an extra session on top of this week's plan."
+                                    + (" Shorter, because yesterday was hard too." if after_hard else ""))
+                if i < 6 and out[i + 1].hard and free(i + 1):
+                    nxt = out[i + 1]
+                    out[i + 1] = make(i + 1, DOWNGRADE.get(nxt.kind, "easy"), nxt)
+                    out[i + 1].notes.append("Eased because you chose intervals the day before.")
 
 
 def key_sessions(week: list[Session], long_race: bool = True) -> dict:

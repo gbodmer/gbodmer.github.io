@@ -15,6 +15,7 @@ import copy
 import datetime as dt
 
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+MAX_WISHES = 3      # "today I want easy / intervals" changes per week
 SETTINGS_ID = "garmin-coach-settings"
 SETTINGS_DATE = "2020-01-01"
 
@@ -69,6 +70,7 @@ def sanitize(cfg: dict) -> dict:
     s = cfg.setdefault("strength", {})
     s["minutes"] = _clamp(s.get("minutes", 25), 15, 45, 25)
     clean = []
+    wishes: dict = {}
     for o in cfg.get("overrides") or []:
         a, b = _date(o.get("from")), _date(o.get("to") or o.get("from"))
         if not a or not b or b < a:
@@ -89,6 +91,14 @@ def sanitize(cfg: dict) -> dict:
             x["volume_scale"] = _clamp(o["volume_scale"], 0.3, 1.3, 1.0)
         if o.get("note"):
             x["note"] = str(o["note"])[:120]
+        if o.get("tag"):                        # what the app set this for: "sick", "travel"
+            x["tag"] = str(o["tag"])[:12]
+        if o.get("want") in ("easy", "hard") and a == b:
+            # "today I want easy / intervals": at most 3 such changes per week (Mon-Sun)
+            week = a - dt.timedelta(days=a.weekday())
+            wishes[week] = wishes.get(week, 0) + 1
+            if wishes[week] <= MAX_WISHES:
+                x["want"] = o["want"]
         clean.append(x)
     cfg["overrides"] = clean
     return cfg
@@ -97,7 +107,7 @@ def sanitize(cfg: dict) -> dict:
 def day_adjust(cfg: dict, day: dt.date) -> dict:
     """The dated exceptions that apply on this day (later entries win)."""
     out: dict = {}
-    auto = [cfg["_auto_ease"]] if cfg.get("_auto_ease") else []     # easy days the coach set itself (never saved)
+    auto = list(cfg.get("_auto") or [])         # changes the coach made itself for a few days (never saved)
     for o in list(cfg.get("overrides") or []) + auto:
         a, b = _date(o.get("from")), _date(o.get("to") or o.get("from"))
         if a and b and a <= day <= b:

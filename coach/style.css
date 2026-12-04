@@ -201,3 +201,18 @@ svg { max-width: 100%; }
 .keytag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font: 600 12px -apple-system, sans-serif; background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--orange); white-space: nowrap; }
 .keyline { margin: 4px 0 0; }
 .week .dm.key { color: var(--orange); font-weight: 600; }
+
+/* v11: you decide */
+.wishrow { border-top: 1px solid var(--sep, rgba(128,128,128,.22)); padding-top: 10px; }
+.timerow > .wishrow:first-child { border-top: 0; padding-top: 0; }
+.grow { flex: 1 1 160px; min-width: 0; }
+.lifesep { border-top: 1px solid var(--sep, rgba(128,128,128,.22)); margin-top: 12px; padding-top: 12px; }
+.switch { flex: none; width: 52px; height: 32px; border-radius: 999px; border: 0; padding: 2px; background: rgba(128,128,128,.35); transition: background .2s; cursor: pointer; }
+.switch i { display: block; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.switch.on { background: var(--green); }
+.switch.on i { transform: translateX(20px); }
+.datein { flex: 1 1 120px; min-width: 0; font: inherit; color: inherit; background: var(--card); border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 10px; }
+.dates { flex-wrap: nowrap; }
+.sheet-h { margin: 2px 0 6px; }
+.sheet-go { margin-top: 18px; }
+@media (max-width: 360px) { .datein { font-size: 14px; padding: 10px 6px; } }
