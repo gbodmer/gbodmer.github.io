@@ -128,12 +128,14 @@ const LOADERS = {
   // everything the in-phone coach needs to plan
   async engine() {
     const q = (path, params) => get(A() + path, params).catch(() => ({ list: [] }));
-    const [athlete, wellness, power, pace, hr_run, hr_ride] = await Promise.all([
+    const [athlete, wellness, past, power, pace, hr_run, hr_ride] = await Promise.all([
       get(A()).catch(() => ({})), get(A() + "/wellness", { oldest: iso(addDays(today, -210)), newest: iso(today) }),
+      get(A() + "/events", { oldest: iso(addDays(today, -30)), newest: iso(today) }).catch(() => []),
       q("/power-curves", { curves: "42d,90d,1y", type: "Ride" }), q("/pace-curves", { curves: "90d,1y", type: "Run" }),
       q("/hr-curves", { curves: "90d,1y", type: "Run" }), q("/hr-curves", { curves: "90d,1y", type: "Ride" })]);
     const keep = (r, keys) => ({ list: (r.list || []).map((c) => Object.fromEntries(keys.filter((k) => k in c).map((k) => [k, c[k]]))), activities: r.activities });
     return { athlete: { sportSettings: athlete.sportSettings, icu_weight: athlete.icu_weight }, wellness,
+      past_events: past.filter((e) => e.category === "WORKOUT").map((e) => ({ start_date_local: e.start_date_local, name: e.name, external_id: e.external_id, icu_training_load: e.icu_training_load })),
       power: keep(power, ["id", "secs", "values", "activity_id", "vo2max_5m"]), pace: keep(pace, ["id", "distance", "values"]),
       hr_run: keep(hr_run, ["id", "secs", "values"]), hr_ride: keep(hr_ride, ["id", "secs", "values"]), at: Date.now() };
   },
@@ -189,7 +191,9 @@ function demo() {
     ftp_model: { cp: 305, w_prime: 22500, secs: 480, watts: 352, date: iso(addDays(today, -75)), decay: 0.94, lo: 279, hi: 297 },
     pred: { "5k": { now: 1226, peak: 1129, km: 5 }, "10k": { now: 2542, peak: 2341, km: 10 }, half: { now: 5631, peak: 5181, km: 21.0975 }, marathon: { now: 11723, peak: 10809, km: 42.195 } },
     paces: { easy: [346, 314], marathon: 278, threshold: 259, interval: 235, rep: 221 } };
-  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 },
+  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 },
+    outline: Array.from({ length: 19 }, (_, i) => { const wo = 18 - i, phase = wo > 15 ? "base" : wo > 5 ? "build" : wo > 1 ? "peak" : "taper", easier = wo > 5 && wo % 4 === 3;
+      return { week: iso(addDays(mondayOf(today), 7 * i)), phase, weeks_out: wo, hours: phase === "taper" ? (wo ? 5.9 : 3) : easier ? 6.4 : Math.min(8, 6.6 + i * 0.12), long: phase === "taper" ? (wo ? 105 : 0) : easier ? 112 : Math.min(150, 75 + i * 13), hard: easier ? 2 : 4, strength: wo > 10 ? 2 : wo > 1 ? 1 : 0, easier, test: easier, key: "" }; }),
     forecast: { run: { need_vdot: 53.9, weeks: 14.4, ready: iso(addDays(today, 101)), weeks_to_race: 18.3, margin: 3.9, status: "on track" },
       bike: { target_w: 354, gap_w: 66, early: iso(addDays(today, 520)), late: iso(addDays(today, 890)), kg_for_goal_now: 57.6 },
       focus: [{ t: "Run more often", w: "Your last 4 weeks had 114 / 51 / 121 / 0 run minutes. Consistent weeks matter more than any single session right now." },
@@ -310,7 +314,7 @@ function stackPlot(labels, series, { unit = "", mini = false } = {}) {
   labels.forEach((lab, i) => {
     let y = H; const x = i * (bw + gap);
     series.forEach((ser) => { const v = ser.values[i] || 0; if (!v) return; const bh = (v / max) * (H - 12); y -= bh; svg.append(s("rect", { x, y, width: bw, height: bh, rx: Math.min(3, bw / 3), fill: ser.color, opacity: i === n - 1 ? 1 : 0.8 })); });
-    if (lab) svg.append(s("text", { x: x + bw / 2, y: H + 12, "text-anchor": "middle" }, lab));
+    if (lab) svg.append(s("text", { x: Math.max(13, x + bw / 2), y: H + 12, "text-anchor": "middle" }, lab));
   });
   return svg;
 }
@@ -630,6 +634,27 @@ async function renderPerf(root) {
     if (fc.bike) out.push(card(head("bolt", "var(--orange)", `${goalW} W/kg on the bike`, `${num(fc.bike.gap_w)} W to go`),
       h("p", { style: "margin:0 0 4px" }, `Target ${num(fc.bike.target_w)} W. Earliest around ${dstr(fc.bike.early)}, more likely by ${dstr(fc.bike.late)}.`),
       h("p", { class: "muted small", style: "margin:0" }, `The bike is on maintenance until the race; the real FTP block starts after it. At ${num(fc.bike.kg_for_goal_now, 1)} kg today's power would already be ${goalW} W/kg.`)));
+    const ol = a.note.data.outline || [];
+    if (ol.length > 1) {
+      const PH = { base: ["Base", "var(--blue)"], build: ["Build", "var(--orange)"], peak: ["Peak", "var(--pink)"], taper: ["Taper", "var(--green)"] };
+      const labels = ol.map((w, i) => (i % 4 === 0 ? `${pDate(w.week).getDate()}.${pDate(w.week).getMonth() + 1}.` : ""));
+      const series = Object.entries(PH).map(([k, [, c]]) => ({ values: ol.map((w) => (w.phase === k ? w.hours : 0)), color: c }));
+      const nowW = ol[0], peakLong = Math.max(...ol.map((w) => w.long)), tests = ol.filter((w) => w.test).length, easier = ol.filter((w) => w.easier).length;
+      out.push(title(`Road to ${G.race}`, `${ol.length} weeks`), card(stackPlot(labels, series, { unit: "h" }), legend(...Object.values(PH).filter(([n]) => ol.some((w) => PH[w.phase] && PH[w.phase][0] === n)).map(([n, c]) => [c, n])),
+        h("table", { class: "table", style: "margin-top:8px" },
+          h("tr", {}, h("td", {}, "This week"), h("td", {}, `${num(nowW.hours, 1)} h · long run ${num(nowW.long)} min · ${nowW.hard} hard`)),
+          h("tr", {}, h("td", {}, "Long run builds to"), h("td", {}, `${num(peakLong)} min`)),
+          h("tr", {}, h("td", {}, "Easier weeks"), h("td", {}, `${easier}${tests ? ` · ${tests} fitness tests` : ""}`)),
+          h("tr", {}, h("td", {}, "Strength"), h("td", {}, `${ol.reduce((t, w) => t + w.strength, 0)} sessions planned`))),
+        h("p", { class: "muted small", style: "margin:8px 0 0" }, "The outline is rebuilt every day from what you actually did, so the weeks ahead shift when your training does.")));
+    }
+    const lv = Object.entries(a.note.data.levels || {});
+    if (lv.length) {
+      const LN = { threshold: "Threshold runs", vo2: "VO2max runs", race: "Race-pace runs", sweetspot: "Sweet spot rides", bike_vo2: "VO2max rides" };
+      out.push(title("Progression levels", "from sessions you completed"), card(lv.map(([k, v]) => h("div", { class: "step" }, h("span", { class: "dur", style: "min-width:150px" }, LN[k] || k),
+        h("div", { class: "progress", style: "flex:1;margin:0" }, h("div", { style: `width:${((v + 2) / 5) * 100}%;background:${v < 0 ? "var(--red)" : "var(--green)"}` })), h("span", { class: "tgt", style: "min-width:54px;text-align:right" }, `Level ${v + 1}`))),
+        h("p", { class: "muted small", style: "margin:8px 0 0" }, "Complete a hard session and the next one of that kind gets a little bigger. Miss two in a row and it eases off.")));
+    }
     if ((fc.focus || []).length) out.push(title("What to work on"), card(fc.focus.map((x, i) => h("div", { class: "step", style: "align-items:flex-start" }, h("span", { class: "rep", style: "margin-top:2px" }, i + 1), h("div", {}, h("b", {}, x.t), h("div", { class: "muted small" }, x.w))))));
   }
   if (has && e.ftp_model) {
@@ -786,7 +811,7 @@ function cfgFromProfile(p, weight, ftp) {
     performances: p.recent5k ? { "5k": p.recent5k } : {},
     goal: { distance: p.goal.distance, race_name: p.goal.name || "My race", race_date: p.goal.date, target_time: p.goal.target },
     availability: avail, sports: { bike: !!p.bike }, strength: { enabled: p.strength !== "off", equipment: p.strength === "gym" ? "gym" : "home", minutes: 25 },
-    plan: { rest_days: rest, easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
+    plan: { rest_days: rest, intensity: p.intensity === "high" ? "high" : "standard", easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
     model: { min_days: 60, readiness_floor: -1.0, history_days: 200, plan_days: 7 } };
   if (p.goal.wkg) c.goal.ftp_wkg = p.goal.wkg;
   if (p.fixed && p.fixed.day) c.fixed = { [p.fixed.day]: { kind: "social", name: p.fixed.name || "Easy run", minutes: p.fixed.minutes || 45 } };
@@ -800,8 +825,8 @@ async function ensurePlan(force) {
     const [core, acts, eng] = await Promise.all([need("core"), need("acts"), LOADERS.engine()]);
     const since = iso(addDays(today, -210)), ride = (eng.athlete.sportSettings || []).find((x) => (x.types || []).includes("Ride")) || {};
     const payload = { today: iso(today), cfg: cfgFromProfile(profile, eng.athlete.icu_weight, ride.ftp),
-      data: { athlete: eng.athlete, wellness: eng.wellness, power: eng.power, pace: eng.pace, hr_run: eng.hr_run, hr_ride: eng.hr_ride,
-        activities: acts.list.filter((x) => x.start_date_local.slice(0, 10) >= since).map((x) => ({ start_date_local: x.start_date_local, type: x.type, moving_time: x.moving_time, icu_training_load: x.icu_training_load })) } };
+      data: { athlete: eng.athlete, wellness: eng.wellness, past_events: eng.past_events, power: eng.power, pace: eng.pace, hr_run: eng.hr_run, hr_ride: eng.hr_ride,
+        activities: acts.list.filter((x) => x.start_date_local.slice(0, 10) >= since).map((x) => ({ start_date_local: x.start_date_local, type: x.type, moving_time: x.moving_time, icu_training_load: x.icu_training_load, icu_hr_zone_times: x.icu_hr_zone_times })) } };
     const res = await engine.run(payload);
     planState.busy = "Sending the plan to your calendar and watch…"; renderTab(true);
     await send("POST", A() + "/events/bulk?upsert=true", [...res.events, res.note]);
@@ -826,7 +851,7 @@ async function openWizard() {
   const def = p || { goal: { distance: g?.distance || "half", name: a?.note ? g.race : "", date: a?.note ? g.date : iso(addDays(today, 112)), target: a?.note ? g.target : "", wkg: a?.note ? g.wkg : "" },
     availability: { mon: 45, tue: 60, wed: 45, thu: 60, fri: 0, sat: 90, sun: 60 }, bike: false, strength: "home", fixed: null, recent5k: "" };
   f.elements.distance.value = def.goal.distance; f.elements.raceName.value = def.goal.name || ""; f.elements.race.value = def.goal.date; f.elements.target.value = def.goal.target || "";
-  f.elements.wkg.value = def.goal.wkg || ""; f.elements.bike.value = def.bike ? "yes" : "no"; f.elements.strength.value = def.strength || "home";
+  f.elements.intensity.value = def.intensity || "standard"; f.elements.wkg.value = def.goal.wkg || ""; f.elements.bike.value = def.bike ? "yes" : "no"; f.elements.strength.value = def.strength || "home";
   DAYKEYS.forEach((d) => { f.elements["day_" + d].value = def.availability[d] ?? 0; });
   f.elements.fixedDay.value = def.fixed?.day || ""; f.elements.fixedName.value = def.fixed?.name || ""; f.elements.fixedMin.value = def.fixed?.minutes || ""; f.elements.recent5k.value = def.recent5k || "";
   f.elements.race.min = iso(addDays(today, 7));
@@ -859,7 +884,7 @@ $("#wizard-form").addEventListener("submit", (ev) => {
   // "1:45" for a half or marathon means hours:minutes; for 5k/10k "22:30" means minutes:seconds
   if (/^\d+:\d\d$/.test(target) && (v("distance") === "half" || v("distance") === "marathon") && +target.split(":")[0] <= 6) target += ":00";
   saveProfile({ goal: { distance: v("distance"), name: v("raceName"), date: v("race"), target, wkg: parseFloat(v("wkg")) || null }, availability,
-    bike: v("bike") === "yes", strength: v("strength"), fixed: v("fixedDay") ? { day: v("fixedDay"), name: v("fixedName"), minutes: Math.min(parseInt(v("fixedMin")) || 45, availability[v("fixedDay")] || 45) } : null, recent5k: v("recent5k") });
+    bike: v("bike") === "yes", intensity: v("intensity"), strength: v("strength"), fixed: v("fixedDay") ? { day: v("fixedDay"), name: v("fixedName"), minutes: Math.min(parseInt(v("fixedMin")) || 45, availability[v("fixedDay")] || 45) } : null, recent5k: v("recent5k") });
   $("#wizard").close(); $("#wizard-hint").className = "muted small"; planState.ran = false; ensurePlan(true);
 });
 $("#wizard").addEventListener("click", (e) => { if (e.target.id === "wizard") e.target.close(); });

@@ -14,12 +14,12 @@ from .athlete import Paces, fmt_pace
 # Intensity factor per session type -> estimated load = h * IF^2 * 100
 IF = {
     "rest": 0, "social": 0.58, "recovery": 0.62, "easy": 0.70, "easy_strides": 0.72, "long": 0.74,
-    "long_mp": 0.79, "mp_run": 0.82, "race_reps": 0.86, "threshold": 0.85, "vo2": 0.86, "test_5k": 0.90,
+    "long_ff": 0.77, "progression": 0.76, "long_mp": 0.79, "mp_run": 0.82, "race_reps": 0.86, "threshold": 0.85, "vo2": 0.86, "test_5k": 0.90,
     "ride_recovery": 0.55, "ride_z2": 0.65, "ride_sweetspot": 0.80, "ride_vo2": 0.82, "ride_3015": 0.83, "ride_test": 0.88,
     "strength_a": 0.60, "strength_b": 0.55, "strength_m": 0.55,
     "race": 1.0,
 }
-HARD = {"long_mp", "mp_run", "race_reps", "threshold", "vo2", "test_5k", "ride_sweetspot", "ride_vo2", "ride_3015", "ride_test", "race"}
+HARD = {"long_ff", "progression", "long_mp", "mp_run", "race_reps", "threshold", "vo2", "test_5k", "ride_sweetspot", "ride_vo2", "ride_3015", "ride_test", "race"}
 
 # Strength sessions (see SCIENCE.md): few heavy sets for the legs, a little jumping, done in ~25 minutes.
 STRENGTH = {
@@ -65,13 +65,22 @@ STRENGTH = {
             "Pogo hops: 2 x 15"]),
     },
 }
+# What each session is mainly for (shown with the workout, like a watch's "primary benefit").
+BENEFIT = {"recovery": "Recovery", "social": "Recovery", "easy": "Aerobic base", "easy_strides": "Aerobic base + leg speed",
+           "long": "Endurance", "long_ff": "Endurance + finishing strong", "long_mp": "Race-specific endurance",
+           "progression": "Tempo", "mp_run": "Race pace", "race_reps": "Race pace", "threshold": "Threshold", "vo2": "VO2max",
+           "test_5k": "Fitness test", "ride_recovery": "Recovery", "ride_z2": "Aerobic base", "ride_sweetspot": "Threshold (sweet spot)",
+           "ride_vo2": "VO2max", "ride_3015": "VO2max + anaerobic", "ride_test": "Fitness test",
+           "strength_a": "Max strength", "strength_b": "Power + stability", "strength_m": "Keep strength"}
+FAMILY = {"threshold": "threshold", "vo2": "vo2", "mp_run": "race", "race_reps": "race", "long_mp": "race",
+          "ride_sweetspot": "sweetspot", "ride_vo2": "bike_vo2", "ride_3015": "bike_vo2"}
 RACE_LABEL = {"marathon": "Marathon pace", "half": "Half-marathon pace", "10k": "10k pace", "5k": "5k pace"}
 
 # What a session becomes when the body says "not today".
 DOWNGRADE = {
     "vo2": "easy_strides", "threshold": "easy_strides", "mp_run": "easy_strides", "race_reps": "easy_strides",
     "test_5k": "easy_strides", "ride_test": "ride_z2",
-    "long_mp": "long", "long": "easy", "easy_strides": "easy", "easy": "recovery",
+    "long_mp": "long", "long_ff": "long", "progression": "easy", "long": "easy", "easy_strides": "easy", "easy": "recovery",
     "recovery": "rest", "ride_vo2": "ride_z2", "ride_sweetspot": "ride_z2",
     "ride_z2": "ride_recovery", "ride_recovery": "rest", "ride_3015": "ride_z2",
 }
@@ -88,6 +97,8 @@ class Session:
     notes: list[str] = field(default_factory=list)
     mp_minutes: int = 0
     fixed: bool = False   # set in config.toml; the coach never changes it
+    bonus: bool = False   # the extra hard session of the high-intensity mode
+    level: int = 0        # progression level: goes up as you complete this kind of session, down when you can't
     extra: "Session | None" = None   # a second, short session the same day (strength)
     equipment: str = "gym"
 
@@ -130,7 +141,7 @@ def render(s: Session, p: Paces, phase: str) -> Session:
         title, moves = STRENGTH.get(s.equipment, STRENGTH["gym"])[k]
         s.name = f"{title} {m}'"
         s.steps = "\n".join(moves)
-        s.notes = ["Rest 2 min between heavy sets. Pick a load that leaves 2-3 good reps in the tank; add weight when it feels easy.",
+        s.notes = [f"Benefit: {BENEFIT[k]}.", "Rest 2 min between heavy sets. Pick a load that leaves 2-3 good reps in the tank; add weight when it feels easy.",
                    "Best several hours away from your run or ride. If back to back, do the endurance session first."]
         return s
 
@@ -150,14 +161,14 @@ def render(s: Session, p: Paces, phase: str) -> Session:
     elif k == "threshold":
         rep = {"base": 6, "build": 10, "peak": 12}.get(phase, 8)
         # at most ~36' of threshold work in one session
-        n = max(2, min(5, int((m - 25) // (rep + 1.5)), 36 // rep))
+        n = max(2, min(int((m - 25) // (rep + 1.5)), {6: 5, 8: 4, 10: 3, 12: 3}[rep] + max(-1, min(s.level, 1))))
         s.minutes = round(25 + n * (rep + 1.5))
         s.name = f"Threshold {n}x{rep}' @ {fmt_pace(T)}"
         s.steps = (f"Warmup\n- 15m {easy}\n\nMain set {n}x\n- {rep}m {thr}\n- 90s {rec}\n\n"
                    f"Cooldown\n- 10m {easy}")
     elif k == "vo2":
         rep, jog = (3, 2) if phase == "base" else (4, 2.5)
-        n = max(3, min(6 if rep == 3 else 5, int((m - 26) // (rep + jog))))
+        n = max(3, min(int((m - 26) // (rep + jog)), (6 if rep == 3 else 5) + max(-1, min(s.level, 1))))
         s.minutes = round(26 + n * (rep + jog))
         jog_txt = "2m" if jog == 2 else "150s"
         s.name = f"VO2max {n}x{rep}' @ {fmt_pace(p.interval)}"
@@ -182,7 +193,7 @@ def render(s: Session, p: Paces, phase: str) -> Session:
                    f"Cooldown\n- 10m {easy}")
         s.notes.append("Even pace, as hard as you can hold. Flat route or track. Your training paces update from this run.")
     elif k == "ride_3015":
-        reps = 13 if phase != "base" and m >= 60 else 10
+        reps = min(13, 10 + max(-1, s.level) * 2) if m >= 54 else 8
         s.minutes = round(15 + 3 * reps * 0.75 + 6 + 10)
         s.name = f"VO2max ride 3x({reps}x 30/15)"
         block = f"- 30s {watts(118, 128)}\n- 15s {watts(50)}"
@@ -199,6 +210,12 @@ def render(s: Session, p: Paces, phase: str) -> Session:
     elif k == "long":
         s.name = f"Long run {m}'"
         s.steps = f"- {m}m {easy}"
+    elif k in ("long_ff", "progression"):
+        fast = 15 if m >= 60 else 12
+        steady = band(T / 0.90, T / 0.97)   # between marathon and threshold effort
+        s.name = f"Long run {m}' with fast finish" if k == "long_ff" else f"Progression run {m}'"
+        s.steps = f"- {m - fast - 5}m {easy}\n\nFast finish\n- {fast}m {steady}\n\n- 5m {easy}"
+        s.notes.append("Finish strong but controlled: comfortably hard, not a race.")
     elif k == "long_mp":
         mpm = min(s.mp_minutes or 30, m - 30)
         s.name = f"Long run {m}' with {mpm}' @ {'MP' if p.race == 'marathon' else 'race pace'}"
@@ -209,18 +226,20 @@ def render(s: Session, p: Paces, phase: str) -> Session:
     elif k == "ride_z2":
         s.name, s.steps = f"Endurance ride {m}'", f"- {m}m {watts(60, 72)}"
     elif k == "ride_sweetspot":
-        n = max(2, min(4, (m - 20) // 16))
+        n = max(2, min((m - 20) // 16, 3 + max(-1, min(s.level, 1))))
         s.name = f"Sweet spot {n}x12'"
         s.steps = (f"Warmup\n- 10m {watts(55, 70)}\n\nMain set {n}x\n- 12m {watts(88, 94)}\n- 4m {watts(55)}\n\n"
                    f"Cooldown\n- {max(5, m - 10 - n * 16)}m {watts(55)}")
     elif k == "ride_vo2":
-        n = 5 if m >= 60 else 4
+        n = max(3, (5 if m >= 60 else 4) + (-1 if s.level < 0 else 1 if s.level >= 2 and m >= 70 else 0))
         s.name = f"VO2max ride {n}x4'"
         s.steps = (f"Warmup\n- 15m {watts(55, 75)}\n\nMain set {n}x\n- 4m {watts(108, 118)}\n- 4m {watts(50)}\n\n"
                    f"Cooldown\n- {max(5, m - 15 - n * 8)}m {watts(55)}")
     elif k == "race":
         s.name = f"RACE DAY - target {fmt_pace(p.marathon_goal)}/km"
         s.steps = f"- {p.race_km:.1f}km {band(p.marathon_goal / 0.99, p.marathon_goal / 1.01)}"
+    if k in BENEFIT and k not in ("rest", "race"):
+        s.notes.insert(0, f"Benefit: {BENEFIT[k]}." + (f" Level {s.level + 1}." if k in FAMILY and s.level else ""))
     return s
 
 

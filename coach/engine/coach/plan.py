@@ -79,8 +79,55 @@ def plan_week(monday: dt.date, cfg: dict, paces: Paces) -> list[Session]:
     race = dt.date.fromisoformat(cfg["goal"]["race_date"])
     phase, weeks_out = phase_for(monday, race)
     out = _ramp(out, monday, cfg, paces, phase)
+    _add_intensity(out, cfg, paces, phase, weeks_out)
     _add_strength(out, cfg, paces, phase, weeks_out, race)
     return out
+
+
+def _add_intensity(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int) -> None:
+    """High-intensity mode for people with little time: one more hard session
+    a week (on the bike when possible, so the legs take no extra pounding) and
+    a fast finish on the easy long run. Skipped in easier weeks, near the race,
+    and when your heart-rate data says you already train hard enough."""
+    pcfg = cfg.get("plan", {})
+    if pcfg.get("intensity", "standard") != "high" or phase not in ("base", "build", "peak"):
+        return
+    if phase in ("base", "build") and weeks_out % 4 == 3:        # recovery week stays easy
+        return
+    mix = cfg.get("_mix")
+    if mix and mix.get("hard", 0) >= 0.30:                         # already a lot of hard work: don't pile on
+        return
+    bike = cfg.get("sports", {}).get("bike", True)
+    for i, s in enumerate(out):                                    # fast finish on a plain long run
+        if s.kind == "long" and s.minutes >= 60:
+            out[i] = render(Session(s.date, "long_ff", s.minutes), paces, phase)
+    best = None
+    for i, s in enumerate(out):
+        if s.fixed or s.hard or s.kind not in ("easy", "easy_strides", "ride_z2", "recovery"):
+            continue
+        nxt, prev = out[(i + 1) % 7], out[i - 1]
+        if nxt.hard or (prev.hard and not bike):                   # never before a hard day; run-only never after one
+            continue
+        cap = int(cfg["availability"].get(DAYS[i], 0))
+        if cap < 45:
+            continue
+        score = (nxt.kind == "rest", cap)
+        if best is None or score > best[0]:
+            best = (score, i, cap)
+    if best:
+        _, i, cap = best
+        # like a watch's "load focus": top up whichever kind of hard work your heart-rate data is short of
+        short_top = bool(mix) and mix.get("top", 1) < 0.03 and not any(x.kind in ("vo2", "ride_vo2", "ride_3015") for x in out)
+        has_ss = any(x.kind == "ride_sweetspot" for x in out)
+        has_vo2 = any(x.kind in ("ride_vo2", "ride_3015") for x in out)
+        # complement what the week already has; otherwise follow the load focus
+        kind = ("ride_3015" if has_ss or (short_top and not has_vo2) else "ride_sweetspot") if bike else "progression"
+        from .workouts import FAMILY
+        new = Session(out[i].date, kind, min(cap, 60 if bike else out[i].minutes), bonus=True,
+                      level=(cfg.get("_levels") or {}).get(FAMILY.get(kind, ""), 0))
+        new = render(new, paces, phase)
+        new.notes.append("Extra quality session of your high-intensity plan." + (" On the bike, so your legs get the stimulus without the impact." if bike else ""))
+        out[i] = new
 
 
 def _add_strength(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int, race: dt.date) -> None:
@@ -109,21 +156,24 @@ def _add_strength(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks
     cands = []
     for i, s in enumerate(out):
         cap = int(cfg["availability"].get(DAYS[i], 0))
-        if s.hard or s.fixed or s.kind in ("race", "rest", "long", "long_mp") or DAYS[i] in rest_days:
+        if s.fixed or s.kind in ("race", "rest", "long", "long_mp", "long_ff") or DAYS[i] in rest_days:
+            continue
+        if s.hard and not s.bonus:              # hard days stay as they are, except the bonus bike day ("hard days hard")
             continue
         if 0 <= (race - s.date).days < 10:      # nothing heavy in the last 10 days
             continue
         if cap - min(s.minutes, 30) < mins:     # even a shortened easy session leaves no room
             continue
         nxt, prev = out[(i + 1) % 7], out[i - 1]
-        cands.append((2 * (not nxt.hard) + prev.hard, -i, i, cap))
+        cands.append((2 * (not nxt.hard) + prev.hard + s.bonus, -i, i, cap))
     picked: list[int] = []
     for _, _, i, cap in sorted(cands, reverse=True):
         if all(abs(i - j) >= 2 for j in picked):
             picked.append(i)
             s = out[i]
             if s.minutes + mins > cap:          # keep the day inside your time limit
-                short = Session(s.date, s.kind, cap - mins, mp_minutes=s.mp_minutes)
+                short = Session(s.date, s.kind, cap - mins, mp_minutes=s.mp_minutes, bonus=s.bonus)
+                short.notes = [n for n in s.notes if n.startswith("Extra quality")]
                 out[i] = s = render(short, paces, phase)
             kind = "strength_m" if n == 1 and phase != "base" else ("strength_a" if len(picked) == 1 else "strength_b")
             s.extra = render(Session(s.date, kind, mins, equipment=equipment), paces, phase)
@@ -139,7 +189,7 @@ def _ramp(out: list[Session], monday: dt.date, cfg: dict, paces: Paces, phase: s
     long_allowed = rec["long_min"] * 1.15 ** k
     budget = rec["run_budget"] * 1.2 ** k
     for i, s in enumerate(out):
-        if s.kind in ("long", "long_mp") and s.minutes > long_allowed:
+        if s.kind in ("long", "long_mp", "long_ff") and s.minutes > long_allowed:
             m = int(round(long_allowed / 5) * 5)
             kind = s.kind if m >= 100 else "long"
             new = Session(s.date, kind, m, mp_minutes=min(s.mp_minutes, m // 4))
@@ -282,5 +332,30 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
             kind = "ride_z2"
             minutes = int(min(cap, 60) * scale)
 
-    s = Session(day, kind, max(minutes, 20), mp_minutes=mp_minutes)
+    from .workouts import FAMILY
+    level = (cfg.get("_levels") or {}).get(FAMILY.get(kind, ""), 0)
+    if kind == "mp_run" and level:
+        mp_minutes = max(15, mp_minutes + 3 * max(-1, min(level, 2)))
+    s = Session(day, kind, max(minutes, 20), mp_minutes=mp_minutes, level=level)
     return render(s, paces, phase)
+
+
+def outline(cfg: dict, paces: Paces, today: dt.date, max_weeks: int = 30) -> list[dict]:
+    """The road to race day, week by week: phase, hours, long run, hard sessions."""
+    race = dt.date.fromisoformat(cfg["goal"]["race_date"])
+    monday = today - dt.timedelta(days=today.weekday())
+    rows = []
+    while monday <= race and len(rows) < max_weeks:
+        wk = plan_week(monday, cfg, paces)
+        phase, weeks_out = phase_for(monday, race)
+        long = max((s.minutes for s in wk if s.kind in ("long", "long_mp", "long_ff")), default=0)
+        rows.append({"week": monday.isoformat(), "phase": phase, "weeks_out": weeks_out,
+                     "hours": round(sum(s.total_minutes for s in wk if s.kind != "race") / 60, 1),
+                     "run_min": sum(s.minutes for s in wk if s.sport == "Run" and s.kind != "race"),
+                     "long": long, "hard": sum(1 for s in wk if s.hard and s.kind != "race"),
+                     "strength": sum(1 for s in wk if s.extra),
+                     "easier": phase in ("base", "build") and weeks_out % 4 == 3,
+                     "test": any(s.kind in ("test_5k", "ride_test") for s in wk),
+                     "key": next((s.name for s in wk if s.kind in ("long_mp", "race")), "")})
+        monday += dt.timedelta(days=7)
+    return rows

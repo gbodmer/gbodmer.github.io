@@ -11,8 +11,8 @@ import json
 
 from . import estimates, light
 from .athlete import build_paces, fmt_pace, fmt_time
-from .plan import DAYS, phase_for, planned_session
-from .workouts import HARD, Session, downgrade, render
+from .plan import DAYS, outline, phase_for, planned_session
+from .workouts import FAMILY, HARD, Session, downgrade, render
 
 EXTERNAL_PREFIX = "garmin-coach-"
 TERMINAL = {"rest"}
@@ -43,6 +43,10 @@ def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Sessio
             s = downgrade(s, paces, phase)
     elif r < -0.75 and s.hard:
         why.append(f"Readiness {r:+.1f} is low: no hard session today.")
+        s = downgrade(s, paces, phase)
+    ctl, atl = state.get("ctl"), state.get("atl")
+    if s.hard and not _nan(ctl) and not _nan(atl) and ctl >= 15 and atl / ctl > 1.5:
+        why.append(f"Your last 7 days were {atl / ctl:.1f}x your normal load: too big a jump, so no hard session today.")
         s = downgrade(s, paces, phase)
 
     for _ in range(5):
@@ -83,6 +87,62 @@ def recent_running(activities: list[dict], today: dt.date) -> dict | None:
             "long_min": max(60.0, 1.15 * longest + 5), "weeks": [round(w) for w in weeks], "longest": round(longest)}
 
 
+def intensity_mix(activities: list[dict], today: dt.date, days: int = 28) -> dict | None:
+    """Share of training time in easy (zones 1-2), medium (zone 3) and hard
+    (zone 4 and above) heart-rate zones over the last 4 weeks."""
+    z = [0.0, 0.0, 0.0]
+    since = (today - dt.timedelta(days=days)).isoformat()
+    for a in activities:
+        if (a.get("start_date_local") or "")[:10] < since:
+            continue
+        for i, v in enumerate(a.get("icu_hr_zone_times") or []):
+            secs = v if isinstance(v, (int, float)) else (v or {}).get("secs", 0)
+            z[0 if i <= 1 else 1 if i == 2 else 2] += secs or 0
+    total = sum(z)
+    if total < 3600:
+        return None
+    top = 0.0
+    for a in activities:
+        if (a.get("start_date_local") or "")[:10] >= since:
+            for i, v in enumerate(a.get("icu_hr_zone_times") or []):
+                if i >= 4:
+                    top += (v if isinstance(v, (int, float)) else (v or {}).get("secs", 0)) or 0
+    return {"easy": round(z[0] / total, 3), "medium": round(z[1] / total, 3), "hard": round(z[2] / total, 3),
+            "top": round(top / total, 3), "hours": round(total / 3600, 1)}
+
+
+_NAME_FAMILY = (("Threshold", "threshold"), ("VO2max ride", "bike_vo2"), ("VO2max", "vo2"), ("Sweet spot", "sweetspot"),
+                ("pace", "race"), ("@ MP", "race"))
+
+
+def progression_levels(past_events: list[dict], activities: list[dict], today: dt.date) -> dict:
+    """Did you complete the coach's hard sessions? Each completed one in the
+    last 4 weeks raises that session type a level (more or longer repeats);
+    two misses in a row lower it. Same idea as adaptive plans elsewhere."""
+    load_by_day: dict[str, float] = {}
+    for a in activities:
+        d = (a.get("start_date_local") or "")[:10]
+        load_by_day[d] = load_by_day.get(d, 0.0) + (a.get("icu_training_load") or 0)
+    since, upto = (today - dt.timedelta(days=28)).isoformat(), today.isoformat()
+    hist: dict[str, list[bool]] = {}
+    for e in sorted(past_events, key=lambda e: e.get("start_date_local", "")):
+        d = (e.get("start_date_local") or "")[:10]
+        ext = e.get("external_id") or ""
+        if not (since <= d < upto) or not ext.startswith(EXTERNAL_PREFIX) or ext.endswith("-s") or "note-" in ext:
+            continue
+        fam = next((f for key, f in _NAME_FAMILY if key in (e.get("name") or "")), None)
+        planned = e.get("icu_training_load") or 0
+        if fam and planned:
+            hist.setdefault(fam, []).append(load_by_day.get(d, 0.0) >= 0.7 * planned)
+    levels = {}
+    for fam, results in hist.items():
+        lvl = min(3, sum(results))
+        if len(results) >= 2 and not results[-1] and not results[-2]:
+            lvl = -1
+        levels[fam] = lvl
+    return levels
+
+
 def move_missed(plan: list[Session], activities: list[dict], today: dt.date, cfg: dict, paces, phase) -> str | None:
     """If yesterday's key session wasn't done and today is an easy day, do it today."""
     y = planned_session(today - dt.timedelta(days=1), cfg, paces)
@@ -116,10 +176,16 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
                                     data.get("pace") or {}, data.get("hr_run") or {}, data.get("hr_ride") or {})
         except Exception as e:  # noqa: BLE001
             warnings.append(f"estimates unavailable: {type(e).__name__}: {e}")
+    mix = intensity_mix(activities, today)
     if live:
         rec = recent_running(activities, today)
         if rec:
             cfg["_recent"] = rec
+        if mix:
+            cfg["_mix"] = mix
+        levels = progression_levels(data.get("past_events") or [], activities, today)
+        if levels:
+            cfg["_levels"] = levels
     if est:
         paces = build_paces(cfg["performances"], cfg["goal"]["target_time"], vdot_now=est["vdot_now"],
                             icu_threshold=est["_icu_thr_sec"], ride_scale=est["_ride_scale"], distance=dist)
@@ -158,7 +224,9 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "goal": {"time": cfg["goal"]["target_time"], "pace": round(paces.marathon_goal), "wkg": cfg["goal"].get("ftp_wkg"),
                      "race": cfg["goal"]["race_name"], "date": cfg["goal"]["race_date"], "distance": dist},
             "est": {k: v for k, v in (est or {}).items() if not k.startswith("_")},
-            "ramp": {k: v for k, v in (cfg.get("_recent") or {}).items() if k != "week_start"}, "forecast": fc}
+            "ramp": {k: v for k, v in (cfg.get("_recent") or {}).items() if k != "week_start"}, "forecast": fc,
+            "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
+            "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today)}
 
     events = []
     for s in plan:
@@ -184,6 +252,12 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
     out += ["", "## Next 7 days", "| Day | Session | Min | Strength |", "|---|---|---|---|"]
     for s in plan:
         out.append(f"| {s.date:%a %d.%m} | {s.name} | {s.minutes} | {s.extra.name if s.extra else ''} |")
+    hard_min = sum(s.minutes for s in plan if s.hard and s.kind not in ("long", "race"))
+    mode = cfg.get("plan", {}).get("intensity", "standard")
+    out += ["", f"_Intensity mode: {mode}. Hard sessions in these 7 days: {sum(1 for s in plan if s.hard)} ({hard_min} min incl. warm-ups)."
+            + (f" Your last 4 weeks by heart rate: {mix['easy']:.0%} easy / {mix['medium']:.0%} medium / {mix['hard']:.0%} hard over {mix['hours']} h._" if mix else "_")]
+    if cfg.get("_levels"):
+        out += ["", "_Progression levels (from sessions you completed): " + ", ".join(f"{k} {v + 1}" for k, v in cfg["_levels"].items()) + "._"]
     if cfg.get("_recent"):
         rc = cfg["_recent"]
         out += ["", f"_Run ramp: last 4 weeks {rc['weeks']} min/week, longest run {rc['longest']}'. "
