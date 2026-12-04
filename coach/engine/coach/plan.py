@@ -14,7 +14,7 @@ from __future__ import annotations
 import datetime as dt
 
 from .athlete import Paces
-from .settings import day_adjust
+from .settings import day_adjust, focus_of
 from .workouts import BIKE_VO2, DOWNGRADE, Session, render
 
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -84,6 +84,7 @@ def plan_week(monday: dt.date, cfg: dict, paces: Paces) -> list[Session]:
     out = [_template(monday + dt.timedelta(days=i), cfg, paces) for i in range(7)]
     race = dt.date.fromisoformat(cfg["goal"]["race_date"])
     phase, weeks_out = phase_for(monday, race)
+    _no_run(out, cfg, paces, phase, weeks_out)
     out = _ramp(out, monday, cfg, paces, phase)
     _add_intensity(out, cfg, paces, phase, weeks_out)
     _limit_hard(out, cfg, paces, phase)
@@ -101,6 +102,31 @@ def _cap(cfg: dict, i: int, day: dt.date) -> tuple[int, bool]:
     if a.get("max_minutes") is not None:
         return int(a["max_minutes"]), False
     return int(cfg["availability"].get(DAYS[i], 0)), False
+
+
+RUN2BIKE = {"easy": "ride_z2", "easy_strides": "ride_z2", "recovery": "ride_recovery", "long": "ride_long", "long_ff": "ride_long",
+            "long_mp": "ride_long", "progression": "ride_sweetspot", "threshold": "ride_sweetspot", "mp_run": "ride_sweetspot",
+            "test_5k": "ride_test"}
+
+
+def _no_run(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int) -> None:
+    """Cyclists who do not run: every running session becomes its cycling counterpart."""
+    if cfg.get("sports", {}).get("run", True):
+        return
+    pcfg = cfg.get("plan", {})
+    for i, s in enumerate(out):
+        if s.sport != "Run" or s.fixed or s.kind in ("rest", "race"):
+            continue
+        cap, exact = _cap(cfg, i, s.date)
+        kind = RUN2BIKE.get(s.kind) or BIKE_VO2[(weeks_out + i) % 4]
+        if kind == "ride_sweetspot" and any(x.kind == "ride_sweetspot" for x in out[:i]):
+            kind = BIKE_VO2[weeks_out % 4]          # not two sweet-spot days in one week
+        m = s.minutes
+        if kind == "ride_long":                     # a long ride is longer than a long run
+            m = min(cap, max(m, int(min(cap, int(pcfg.get("long_ride_max") or 180)) * (0.75 if s.minutes < 0.8 * cap and weeks_out % 4 == 3 else 1))))
+        elif kind == "ride_z2":
+            m = min(cap, max(m, 45))
+        out[i] = render(Session(s.date, kind, int(cap if exact else m), level=s.level, variant=s.variant, fill=exact), paces, phase)
 
 
 def _no_bike_days(out: list[Session], monday: dt.date, cfg: dict, paces: Paces, phase: str) -> None:
@@ -299,8 +325,10 @@ def _add_intensity(out: list[Session], cfg: dict, paces: Paces, phase: str, week
         # a week without any VO2max work gets it here every other week, in one of four formats
         want_vo2 = has_ss or (short_top and not has_vo2) or (no_vo2 and weeks_out % 2 == 0)
         kind = (BIKE_VO2[(weeks_out // 2) % 4 if not has_ss else weeks_out % 4] if want_vo2 else "ride_sweetspot") if bike else "progression"
+        if kind in BIKE_VO2 and any(x.kind == kind for x in out):      # not the same interval format twice in a week
+            kind = next((k for k in BIKE_VO2 if not any(x.kind == k for x in out)), kind)
         rec = cfg.get("_recent")
-        if bike and rec and cfg["goal"].get("distance", "marathon") in ("marathon", "half"):
+        if bike and rec and focus_of(cfg) == "run" and cfg["goal"].get("distance", "marathon") in ("marathon", "half"):
             k_w = max(0, (out[0].date - rec["week_start"]).days // 7)
             room = rec["run_budget"] * 1.2 ** k_w - sum(x.minutes for x in out if x.sport == "Run" and x.kind != "race")
             prev_run_hard = out[i - 1].hard and out[i - 1].sport == "Run"
@@ -414,11 +442,14 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     bike = cfg.get("sports", {}).get("bike", True)
     tests = pcfg.get("fitness_tests", True)
     long_race = dist in ("marathon", "half")
+    focus = focus_of(cfg)                           # run | endurance | bike
     fixed_cfg = {k: v for k, v in cfg.get("fixed", {}).items() if k in DAYS}
     wd = day.weekday()
     phase, weeks_out = phase_for(day, race)
     roles = _roles(avail, set(pcfg.get("rest_days", [])), {DAYS.index(k) for k in fixed_cfg}, second_long=bike)
     role = roles[wd]
+    if focus == "bike" and bike and role in ("long", "long2") and "long2" in roles.values():
+        role = "long2" if role == "long" else "long"    # cyclists: the longest day is the long ride
     cap = int(avail.get(DAYS[wd], 0))
     adj = day_adjust(cfg, day)                      # dated exceptions: travel, busy week, illness...
     if adj.get("max_minutes") is not None:
@@ -472,6 +503,8 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     # Target length by role, never above the weekday cap.
     if role == "long":
         minutes = min(cap, int(pcfg.get("long_run_max") or {"marathon": 165, "half": 125, "10k": 100, "5k": 90}[dist]))
+        if focus == "bike":
+            minutes = min(minutes, 75)              # cyclists keep one steady run, not a marathon long run
         minutes = min(cap, int(minutes * vscale))
     elif role == "long2":
         minutes = min(cap, int(min(cap, int(pcfg.get("long_ride_max") or 180)) * vscale))
@@ -504,7 +537,7 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     elif role == "long2":
         kind = "ride_long"       # low impact the day after (or before) the long run
     elif role == "long":
-        if phase == "base" or not long_race:
+        if phase == "base" or not long_race or focus == "bike":
             kind = "long"
         else:
             # race-pace block grows from 20' (15 weeks out) to ~60' (2 weeks out); shorter for a half
@@ -522,13 +555,19 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
             kind = "vo2" if weeks_out % 2 == 0 else "threshold"
         else:
             kind = "threshold"
+        if focus == "bike" and bike and phase != "taper":
+            kind = BIKE_VO2[weeks_out % 4]          # cycling first: both quality days are on the bike
         if recovery_week or (phase == "taper" and weeks_out == 0):
             kind = "easy_strides"
     elif role == "q2":
         specific = "mp_run" if long_race else "race_reps"
-        if phase == "base":
-            vo2_week = weeks_out % 2 == 0      # the run (q1) does VO2max this week
-            if bike:
+        balanced = bike and focus != "run" and phase in ("build", "peak")
+        if phase == "base" or balanced:
+            # which week the run (q1) does VO2max; the bike then does the other kind of work
+            vo2_week = weeks_out % 2 == 0 if phase != "build" else weeks_out % 4 == 1
+            if focus == "bike" and bike:
+                kind = "ride_sweetspot"
+            elif bike:
                 # bike VO2max alternates classic 4-min efforts with 30/15 short intervals (Rønnestad)
                 kind = "ride_sweetspot" if vo2_week else BIKE_VO2[(weeks_out // 2) % 4]   # four VO2max formats in rotation
             else:
@@ -540,10 +579,11 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
             mp_minutes = int(max(25, min(45 if dist == "marathon" else 30, 25 + (15 - weeks_out) * 2)))
         if recovery_week:
             # easier week: a short all-out test keeps the estimates (and paces) honest
+            on_bike = bike and (phase == "base" or focus == "bike" or (focus == "endurance" and weeks_out % 8 == 3))
             if tests:
-                kind = "ride_test" if (phase == "base" and bike) else "test_5k"
+                kind = "ride_test" if on_bike else "test_5k"
             else:
-                kind = "ride_z2" if (phase == "base" and bike) else "easy_strides"
+                kind = "ride_z2" if on_bike else "easy_strides"
     else:  # easy days: one easy ride per week in build for low-impact volume
         easy_days = [i for i, r in roles.items() if r == "easy"]
         kind = "easy_strides" if wd == min(easy_days) and len(easy_days) > 1 and phase != "taper" else "easy"

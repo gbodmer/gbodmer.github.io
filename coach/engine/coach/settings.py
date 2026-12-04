@@ -48,8 +48,38 @@ def deep_merge(base: dict, over: dict) -> dict:
     return out
 
 
+def focus_of(cfg: dict) -> str:
+    """What the plan is built around: "run" (a running race comes first),
+    "endurance" (running and cycling balanced all season) or "bike"."""
+    sp = cfg.get("sports", {})
+    if not sp.get("run", True):
+        return "bike"
+    if not sp.get("bike", True):
+        return "run"
+    f = cfg.get("plan", {}).get("focus")
+    return f if f in ("run", "endurance", "bike") else "run"
+
+
 def sanitize(cfg: dict) -> dict:
     """Clamp every variable input to a safe range (in place) and return cfg."""
+    sp = cfg.setdefault("sports", {})
+    sp["bike"], sp["run"] = bool(sp.get("bike", True)), bool(sp.get("run", True))
+    if not sp["bike"] and not sp["run"]:
+        sp["run"] = True
+    g = cfg.setdefault("goal", {})
+    if g.get("distance") in ("fitness", "ftp") or not g.get("race_date") or (g.get("no_event") and str(g.get("race_date")) >= "2099"):
+        # no race: general endurance (or a cycling power goal). The maths needs a distance and a
+        # date, so a stand-in far in the future is used; nothing is ever tapered or raced.
+        g.update(no_event=True, kind=g.get("kind") or (g.get("distance") if g.get("distance") in ("fitness", "ftp") else "fitness"),
+                 distance="half", race_date="2099-12-27")
+        g["race_name"] = "Cycling power" if g["kind"] == "ftp" else "General endurance"
+        g["target_time"] = g.get("target_time") or "1:45:00"
+    else:
+        g.pop("no_event", None), g.pop("kind", None)   # a real race was chosen (again)
+    if not cfg.get("performances"):
+        cfg["performances"] = {"5k": "25:00", "pace_reference": "5k"}   # no running results: a neutral stand-in
+    if cfg.get("plan", {}).get("focus") not in (None, "run", "endurance", "bike"):
+        cfg["plan"].pop("focus")
     av = cfg.setdefault("availability", {})
     for d in DAYS:
         av[d] = _clamp(av.get(d, 0), 0, 300, 0)

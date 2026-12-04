@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <main id="app">
@@ -52,7 +52,7 @@
       <p class="muted small" id="wizard-hint">A few answers and the coach builds a plan from your own training data.</p>
       <div class="section-title">Goal</div>
       <div class="group">
-        <label>Race distance<select name="distance"><option value="5k">5 km</option><option value="10k">10 km</option><option value="half">Half marathon</option><option value="marathon">Marathon</option></select></label>
+        <label>Race distance<select name="distance"><option value="5k">5 km</option><option value="10k">10 km</option><option value="half">Half marathon</option><option value="marathon">Marathon</option><option value="fitness">No race: general endurance</option><option value="ftp">No race: cycling power</option></select></label>
         <label>Race name<input name="raceName" placeholder="My race"></label>
         <label>Race date<input name="race" type="date" required></label>
         <label>Target time<input name="target" placeholder="1:45:00" required pattern="[0-9]{1,2}(:[0-9]{2}){1,2}"></label>
@@ -63,7 +63,7 @@
       <div class="group" id="wizard-days"></div>
       <div class="section-title">Extras</div>
       <div class="group">
-        <label>Bike sessions<select name="bike"><option value="no">No, running only</option><option value="yes">Yes, I also ride</option></select></label>
+        <label>Sports<select name="bike"><option value="no">Running only</option><option value="yes">Running first, bike as support</option><option value="endurance">Running and cycling, balanced</option><option value="bike">Cycling first, some running</option><option value="bikeonly">Cycling only</option></select></label>
         <label>Intensity<select name="intensity"><option value="standard">Standard</option><option value="high">High (little time, more hard work)</option></select></label>
         <label>Strength training<select name="strength"><option value="home">Yes, at home</option><option value="gym">Yes, in a gym</option><option value="off">No</option></select></label>
         <label>Bike goal (W/kg)<input name="wkg" inputmode="decimal" placeholder="optional"></label>
@@ -124,6 +124,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

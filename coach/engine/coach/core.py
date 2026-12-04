@@ -10,7 +10,7 @@ import datetime as dt
 import json
 
 from . import estimates, light
-from .settings import jsonable, sanitize, day_adjust
+from .settings import focus_of, jsonable, sanitize, day_adjust
 from .athlete import build_paces, fmt_pace, fmt_time
 from .plan import DAYS, outline, phase_for, planned_session
 from .workouts import FAMILY, HARD, Session, downgrade, reduce, render
@@ -42,6 +42,33 @@ def hrv_status(wellness: list[dict], today: dt.date) -> dict | None:
             "status": "low" if now < lo else "high" if now > hi else "normal"}
 
 
+def run_overload(activities: list[dict], today: dt.date) -> dict | None:
+    """This week's running against your own normal week, scored with the model
+    learned from 74 competitive runners (coach/priors.py). Needs at least four
+    earlier weeks with running; returns None when there is too little to compare."""
+    from . import priors
+    day = lambda a: (a.get("start_date_local") or "")[:10]
+    runs = [a for a in activities if "Run" in (a.get("type") or "") and day(a) < today.isoformat()]
+    km = lambda lo, hi: sum((a.get("distance") or 0) for a in runs if (today - dt.timedelta(days=hi)).isoformat() <= day(a) < (today - dt.timedelta(days=lo)).isoformat()) / 1000
+    earlier = sorted(x for x in (km(7 * k, 7 * k + 7) for k in range(1, 13)) if x > 0)
+    if len(earlier) < 4:
+        return None
+    normal = max(earlier[len(earlier) // 2], 5.0)
+    week = [a for a in runs if day(a) >= (today - dt.timedelta(days=7)).isoformat()]
+    zone = [0.0, 0.0]
+    for a in week:
+        for i, v in enumerate(a.get("icu_hr_zone_times") or []):
+            secs = (v if isinstance(v, (int, float)) else (v or {}).get("secs", 0)) or 0
+            zone[1 if i >= 2 else 0] += secs
+    active = {day(a) for a in activities if (today - dt.timedelta(days=7)).isoformat() <= day(a) < today.isoformat()}
+    efforts = [_rpe(a) for a in week if _rpe(a)]
+    out = priors.overload_risk(km(0, 7) / normal, km(7, 14) / normal, 7 - len(active), zone[1] / sum(zone) if sum(zone) > 600 else 0.17,
+                               max(efforts) / 10 if efforts else None)
+    if out:
+        out.update(km=round(km(0, 7), 1), normal_km=round(normal, 1))
+    return out
+
+
 def _mind(row: dict) -> int | None:
     """How tired your head is, 1 (fresh) to 4 (drained). Stored in the subjective
     "fatigue" field of Intervals.icu wellness; Garmin's 0-100 stress score is a
@@ -50,7 +77,8 @@ def _mind(row: dict) -> int | None:
     return int(v) if isinstance(v, (int, float)) and 1 <= v <= 4 else None
 
 
-def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today: dt.date, wellness: list[dict] | None = None) -> list[dict]:
+def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today: dt.date, wellness: list[dict] | None = None,
+                   overload: dict | None = None) -> list[dict]:
     """Signs that training is piling up faster than you absorb it, in three
     groups: recovery (HRV, readiness), load, and how sessions felt. One group
     is normal life; two different groups together bring easy days forward."""
@@ -74,6 +102,9 @@ def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today:
         out.append({"g": "load", "t": f"fatigue is {atl / ctl:.1f}x your fitness"})
     elif sd > 0 and before > 0 and sum(week) > 1.3 * before and sum(week) >= 300 and mean / sd >= 2.0:
         out.append({"g": "load", "t": f"a heavy week with every day alike (monotony {mean / sd:.1f})"})
+    elif overload and overload.get("high"):
+        out.append({"g": "load", "t": f"your running week ({overload['km']:.0f} km against a normal {overload['normal_km']:.0f}) looks like the riskiest tenth "
+                                      f"of weeks in {overload['n_athletes']} studied runners"})
     very_hard = {(a.get("start_date_local") or "")[:10] for a in activities
                  if (today - dt.timedelta(days=7)).isoformat() <= (a.get("start_date_local") or "")[:10] < today.isoformat() and (_rpe(a) or 0) >= 9}
     if len(very_hard) >= 2:
@@ -455,7 +486,8 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
         # mentally drained: hard work feels harder and goes worse, so today is easy and the session moves to a later day
         cfg.setdefault("_auto", []).append({"from": today, "want": "easy", "want_note": "Your head is drained today"})
         mind_note = "You said your head is drained: today is easy, and the hard session moves to a later day if one is free."
-    signs = strain_signals(activities, state, hrv, today, wellness) if live else []
+    overload = run_overload(activities, today) if live and cfg.get("sports", {}).get("run", True) else None
+    signs = strain_signals(activities, state, hrv, today, wellness, overload) if live else []
     strain = [x["t"] for x in signs]
     ease_note = None
     if len({x["g"] for x in signs}) >= 2 and phase in ("base", "build", "peak") and (race - today).days > 10:
@@ -515,19 +547,20 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
     ftp = est["ftp"] if est else cfg["athlete"]["ftp_w"]
     info = {"v": 3, "source": source, "phase": phase, "weeks_out": weeks_out, "model": model.kind,
             "goal": {"time": cfg["goal"]["target_time"], "pace": round(paces.marathon_goal), "wkg": cfg["goal"].get("ftp_wkg"),
-                     "race": cfg["goal"]["race_name"], "date": cfg["goal"]["race_date"], "distance": dist},
+                     "race": cfg["goal"]["race_name"], "date": cfg["goal"]["race_date"], "distance": dist,
+                     "no_event": bool(cfg["goal"].get("no_event")), "focus": focus_of(cfg)},
             "est": {k: v for k, v in (est or {}).items() if not k.startswith("_")},
             "ramp": {k: v for k, v in (cfg.get("_recent") or {}).items() if k != "week_start"}, "forecast": fc,
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
-            "hrv": hrv, "strain": strain, "mind": mind, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
+            "hrv": hrv, "strain": strain, "mind": mind, "overload": overload, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
     review = None
     try:
         review = weekly_review(data.get("past_events") or [], activities, wellness, today) if live else None
         info["review"] = review
-        info["race_plan"] = estimates.race_plan(cfg, est, activities, today)
+        info["race_plan"] = None if cfg["goal"].get("no_event") else estimates.race_plan(cfg, est, activities, today)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"review/race plan unavailable: {type(e).__name__}: {e}")
 

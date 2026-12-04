@@ -273,6 +273,22 @@ def race_plan(cfg: dict, est: dict | None, activities: list[dict], today) -> dic
                               + ". Until that improves, start conservatively: the plan builds exactly this.")
     if now and now > target * 1.03:
         plan["advice"].append("Today's fitness is not at goal pace yet. If that is still true two weeks before the race, pace by the 'now' time instead.")
+    if dist == "marathon":
+        # what real runners did: split times of Boston Marathon finishers (see coach/priors.py)
+        from . import priors
+        goal_min = plan["target"] / 60
+        f = priors.fade(goal_min / 2)
+        if f:
+            ahead = [(m, priors.p_under(goal_min, goal_min / 2 - m)) for m in (0, 1, 2, 3)]
+            plan["evidence"] = {"n": f["n"], "median_fade": round(f["median"] - 1, 3), "even_share": f["even"],
+                                "fast_start": f["fast_start"], "slow_start": f["slow_start"], "by_half": [[m, p] for m, p in ahead], "source": "Boston Marathon 2013-14"}
+            plan["advice"].append(f"What {f['n']:,} Boston finishers at your speed did: a typical second half was {f['median'] - 1:.0%} slower than the first, "
+                                  f"and only {f['even']:.0%} ran it as fast. Boston drops early and has its hills after half-way, so a flat course fades less, but plan for some slowing.")
+            plan["advice"].append(f"The start decides it: runners who took the first 5 km {1 - f['fast_start'][0]:.0%} faster than their own average pace lost "
+                                  f"{f['fast_start'][1] - 1:.0%} in the second half; those who started {f['slow_start'][0] - 1:.0%} slower lost {f['slow_start'][1] - 1:.0%}.")
+            if ahead[0][1] is not None and ahead[2][1] is not None:
+                plan["advice"].append(f"Reaching half-way exactly on goal pace worked for about {ahead[0][1]:.0%} of them; two minutes ahead, for about {ahead[2][1]:.0%}. "
+                                      "That is fitness in hand, not a fast start: be fit for a few minutes under your goal.")
     if dist in ("marathon", "half"):
         hours = target / 3600
         per_h = (60, 90) if dist == "marathon" else (30, 60)
