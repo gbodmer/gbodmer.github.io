@@ -101,6 +101,26 @@ def _cap(cfg: dict, i: int, day: dt.date) -> tuple[int, bool]:
     return int(cfg["availability"].get(DAYS[i], 0)), False
 
 
+def key_sessions(week: list[Session], long_race: bool = True) -> dict:
+    """The (up to) three sessions that matter most this week, in order.
+    Marathon and half: long run first, then the quality run, then the next
+    hard session. Shorter races: the quality run comes first."""
+    def rank(s: Session):
+        if s.kind in ("race", "rest") or s.bonus or s.fixed:
+            return None
+        if s.kind in ("long", "long_mp", "long_ff"):
+            return 0 if long_race else 1
+        if s.hard and s.sport == "Run":
+            return 1 if long_race else 0
+        if s.hard and s.sport == "Ride":
+            return 2
+        return 3 if s.kind == "ride_long" else None
+    if any(s.kind == "race" for s in week):
+        return {}
+    cands = sorted((rank(s), s.date) for s in week if rank(s) is not None)[:3]
+    return {d: (i + 1, len(cands)) for i, (_, d) in enumerate(cands)} if len(cands) >= 2 else {}
+
+
 def _limit_hard(out: list[Session], cfg: dict, paces: Paces, phase: str) -> None:
     """plan.hard_sessions_max: drop the least important hard sessions first
     (extra session, fast finish, second quality day); the long run and the first quality day stay longest."""

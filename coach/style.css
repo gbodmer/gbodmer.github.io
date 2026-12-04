@@ -196,3 +196,8 @@ svg { max-width: 100%; }
 .dotc { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--teal); }
 .dotc.low { background: var(--orange); }
 .dotc.high { background: var(--green); }
+
+/* v9: key sessions */
+.keytag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font: 600 12px -apple-system, sans-serif; background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--orange); white-space: nowrap; }
+.keyline { margin: 4px 0 0; }
+.week .dm.key { color: var(--orange); font-weight: 600; }

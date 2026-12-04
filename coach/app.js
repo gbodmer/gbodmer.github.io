@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "8";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "9";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -174,7 +174,7 @@ function demo() {
   const start = new Date(today.getFullYear() - 1, 0, 1);
   for (let d = new Date(start), i = 0; d <= today; d = addDays(d, 1), i++) {
     const wd = (d.getDay() + 6) % 7, season = 0.75 + 0.25 * Math.sin((i / 365) * 2 * Math.PI);
-    const plan = [["Run", 62, "VO2max 6x3'"], ["Run", 60, "Z1 run with Eirik"], ["Ride", 75, "Sweet spot 3x12'"], ["Run", 50, "Easy run"], null, ["Run", 140, "Long run"], ["Ride", 60, "Endurance ride"]][wd];
+    const plan = [["Run", 62, "VO2max 6x3'"], ["Run", 60, "Z1 run with a friend"], ["Ride", 75, "Sweet spot 3x12'"], ["Run", 50, "Easy run"], null, ["Run", 140, "Long run"], ["Ride", 60, "Endurance ride"]][wd];
     if (!plan || rnd() < 0.12) continue;
     const [type, min0, name] = plan, min = min0 * season * (0.85 + rnd() * 0.3);
     const speed = type === "Run" ? (name.startsWith("Z1") ? 2.75 : 3.25 + rnd() * 0.3) : 8.2 + rnd();
@@ -205,7 +205,7 @@ function demo() {
     paces: { easy: [346, 314], marathon: 278, threshold: 259, interval: 235, rep: 221 } };
   const data = { hrv: { now: 91, low: 86, high: 97, nights: 6, status: "normal" }, v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, source: "github",
     cfg: { goal: { distance: "marathon", race_name: "Zurich Marathon", race_date: "2027-04-11", target_time: "2:59:00", ftp_wkg: 5 }, availability: { mon: 75, tue: 75, wed: 75, thu: 75, fri: 75, sat: 180, sun: 150 },
-      sports: { bike: true }, strength: { enabled: true, equipment: "gym", minutes: 25 }, plan: { intensity: "high", volume_scale: 1, rest_days: ["fri"] }, model: { readiness_floor: -1 }, fixed: { tue: { kind: "social", name: "Z1 run with Eirik", minutes: 60 } } },
+      sports: { bike: true }, strength: { enabled: true, equipment: "gym", minutes: 25 }, plan: { intensity: "high", volume_scale: 1, rest_days: ["fri"] }, model: { readiness_floor: -1 }, fixed: { tue: { kind: "social", name: "Z1 run with a friend", minutes: 60 } } },
     hr_caps: { easy: 150, long: 152, recovery: 139 },
     review: { start: iso(addDays(mondayOf(today), -7)), end: iso(addDays(mondayOf(today), -1)), planned: 8, done: 7, compliance: 0.88, missed: ["Endurance ride 35'"], hard_done: 3, hard_planned: 3, hours: 6.4, planned_hours: 6.9, sessions: 7, run_km: 41, long_min: 86, load: 388, fitness_change: 2.1, avg_effort: 5.6, verdict: "Strong week: you did what was planned." },
     race_plan: { distance: "marathon", target: 10740, pace: 255, now: 11723, start_km: 5, start_pace: 261, rest_pace: 254, proven: false, long_runs: { count: 1, need_min: 120, longest_min: 140, longest_km: 27.2, drift: 6.1 },
@@ -220,8 +220,8 @@ function demo() {
         { t: "Endurance over speed", w: "Your 5-10 km results are worth VO2max 54, your marathon only 50. Long runs and race-pace blocks close that gap." },
         { t: "Bike: sustained power", w: "You can do 356 W for 5 minutes but only 229 W for an hour. Sweet-spot and longer threshold blocks raise FTP more than short efforts." }] } };
   const events = [
-    mk(0, "Run", "VO2max 6x3' @ 3:55", 56, "Warmup\n- 15m 74-81% Pace\n- 4x 15s 110-116% Pace\n\nMain set 6x\n- 3m 107-111% Pace\n- 2m 64-70% Pace\n\nCooldown\n- 10m 74-81% Pace"),
-    mk(1, "Run", "Z1 run with Eirik", 60, "- 60m 54-75% Pace\n\nTalking pace only. If you can't chat in full sentences, slow down."),
+    mk(0, "Run", "VO2max 6x3' @ 3:55", 56, "Warmup\n- 15m 74-81% Pace\n- 4x 15s 110-116% Pace\n\nMain set 6x\n- 3m 107-111% Pace\n- 2m 64-70% Pace\n\nCooldown\n- 10m 74-81% Pace\n\nKey session 2 of 3 this week: if the week gets tight, keep this one."),
+    mk(1, "Run", "Z1 run with a friend", 60, "- 60m 54-75% Pace\n\nTalking pace only. If you can't chat in full sentences, slow down."),
     mk(2, "Ride", "Sweet spot 3x12'", 75, "Warmup\n- 10m 52-66%\n\nMain set 3x\n- 12m 83-89%\n- 4m 52%\n\nCooldown\n- 17m 52%"),
     mk(3, "Run", "Easy 50' + strides", 50, "- 43m 74-81% Pace\n\nStrides 6x\n- 20s 110-116% Pace\n- 50s 64-70% Pace"),
     { category: "WORKOUT", start_date_local: iso(addDays(today, 3)) + "T00:00:00", type: "WeightTraining", name: "Strength A: heavy legs 25'", moving_time: 1500, external_id: "garmin-coach-" + iso(addDays(today, 3)) + "-s",
@@ -401,15 +401,17 @@ function parseSteps(desc, a) {
   if (cur.steps.length || cur.title) blocks.push(cur);
   return { blocks, notes };
 }
+const keyOf = (e) => { const m = /Key session (\d) of (\d)/.exec((e && e.description) || ""); return m ? [m[1], m[2]] : null; };
 function workoutCard(e, a, why, date) {
   if (!e) return card(head("rest", "var(--indigo)", date ? date.toLocaleDateString(undefined, { weekday: "long" }) : "Rest day"),
     h("div", { class: "workout-title" }, "Rest & recover"), h("p", { class: "muted small", style: "margin:4px 0 0" }, "Sleep, eat well, maybe a walk. Adaptation happens now."));
-  const sp = sportOf(e.type), col = kindColor(e.name || "");
-  const { blocks, notes } = parseSteps(e.description, a);
+  const sp = sportOf(e.type), col = kindColor(e.name || ""), key = keyOf(e);
+  const parsed = parseSteps(e.description, a), blocks = parsed.blocks, notes = parsed.notes.filter((n) => !/^Key session \d/.test(n));
   return card(
     h("div", { class: "card-head" }, h("span", { style: `width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:${col}` }, icon(sp, "#fff")),
-      sp === "ride" ? "Ride" : "Run", h("span", { class: "right" }, fmtDur((e.moving_time || 0) / 60))),
+      sp === "ride" ? "Ride" : "Run", key ? h("span", { class: "keytag" }, `★ Key ${key[0]} of ${key[1]}`) : null, h("span", { class: "right" }, fmtDur((e.moving_time || 0) / 60))),
     h("div", { class: "workout-title" }, e.name),
+    key ? h("p", { class: "muted small keyline" }, "One of this week's most important sessions. If the week gets tight, keep this one.") : null,
     blocks.length ? h("div", { class: "steps" }, blocks.map((b) => h("div", { class: "step-block" },
       b.title ? h("h4", {}, b.title, b.rep ? h("span", { class: "rep" }, `${b.rep}×`) : null) : null,
       b.steps.map((st) => h("div", { class: "step" }, h("span", { class: "bar", style: `background:${st.color}` }), h("span", { class: "dur" }, st.dur), h("span", { class: "tgt" }, st.tgt)))))) : null,
@@ -538,7 +540,7 @@ async function renderToday(root) {
     const btn = h("button", { class: "day" + (i === 0 ? " sel" : ""), onclick: () => { week.querySelectorAll(".day").forEach((x) => x.classList.remove("sel")); btn.classList.add("sel"); detail.replaceChildren(...(i === 0 ? [] : [workoutCard(e, a, null, d), sx ? strengthCard(sx) : null, e && (canPlan || cfg.demo) ? timeRow(d, dayTotal(e, sx), a) : null].filter(Boolean))); } },
       h("div", { class: "dn" }, i === 0 ? "Today" : WD[d.getDay()]), h("div", { class: "dd" }, d.getDate()),
       h("div", { class: "dot", style: `background:${e ? kindColor(e.name) : "var(--fill)"}` }, icon(type, e ? "#fff" : "var(--muted)")),
-      h("div", { class: "dm" }, e ? fmtDur((e.moving_time || 0) / 60).replace(" min", "′") : "Rest"), h("div", { class: "plus" }, sx ? "+ gym" : ""));
+      h("div", { class: "dm" + (keyOf(e) ? " key" : "") }, e ? (keyOf(e) ? "★ " : "") + fmtDur((e.moving_time || 0) / 60).replace(" min", "′") : "Rest"), h("div", { class: "plus" }, sx ? "+ gym" : ""));
     week.append(btn);
   }
   out.push(week, detail, h("p", { class: "muted small center" }, "Replanned every morning from your recovery and what you actually did"));

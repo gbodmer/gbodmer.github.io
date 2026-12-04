@@ -42,6 +42,37 @@ def hrv_status(wellness: list[dict], today: dt.date) -> dict | None:
             "status": "low" if now < lo else "high" if now > hi else "normal"}
 
 
+def strain_signals(activities: list[dict], state: dict, hrv: dict | None, today: dt.date) -> list[dict]:
+    """Signs that training is piling up faster than you absorb it, in three
+    groups: recovery (HRV, readiness), load, and how sessions felt. One group
+    is normal life; two different groups together bring easy days forward."""
+    out = []
+    r = state.get("readiness")
+    if hrv and hrv.get("status") == "low":
+        out.append({"g": "recovery", "t": f"7-day HRV {hrv['now']:.0f} ms is below your normal range"})
+    elif not _nan(r) and r < -0.5:
+        out.append({"g": "recovery", "t": f"readiness {r:+.1f} is clearly below normal"})
+    by: dict = {}
+    for a in activities:
+        d = (a.get("start_date_local") or "")[:10]
+        by[d] = by.get(d, 0.0) + float(a.get("icu_training_load") or 0)
+    day = lambda i: by.get((today - dt.timedelta(days=i)).isoformat(), 0.0)
+    week = [day(i) for i in range(1, 8)]
+    before = sum(day(i) for i in range(8, 36)) / 4
+    mean = sum(week) / 7
+    sd = (sum((x - mean) ** 2 for x in week) / 7) ** 0.5
+    ctl, atl = state.get("ctl"), state.get("atl")
+    if not _nan(ctl) and not _nan(atl) and ctl >= 15 and atl / ctl > 1.3:
+        out.append({"g": "load", "t": f"fatigue is {atl / ctl:.1f}x your fitness"})
+    elif sd > 0 and before > 0 and sum(week) > 1.3 * before and sum(week) >= 300 and mean / sd >= 2.0:
+        out.append({"g": "load", "t": f"a heavy week with every day alike (monotony {mean / sd:.1f})"})
+    very_hard = {(a.get("start_date_local") or "")[:10] for a in activities
+                 if (today - dt.timedelta(days=7)).isoformat() <= (a.get("start_date_local") or "")[:10] < today.isoformat() and (_rpe(a) or 0) >= 9}
+    if len(very_hard) >= 2:
+        out.append({"g": "felt", "t": f"{len(very_hard)} sessions this week felt close to all-out"})
+    return out
+
+
 def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Session, list[str]]:
     why: list[str] = []
     r = state.get("readiness")
@@ -389,6 +420,14 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
 
     race = dt.date.fromisoformat(cfg["goal"]["race_date"])
     phase, weeks_out = phase_for(today, race)
+    signs = strain_signals(activities, state, hrv, today) if live else []
+    strain = [x["t"] for x in signs]
+    ease_note = None
+    if len({x["g"] for x in signs}) >= 2 and phase in ("base", "build", "peak") and (race - today).days > 10:
+        # two or more warning signs at once: three easier days now, instead of waiting for the planned easy week
+        cfg["_auto_ease"] = {"from": today, "to": today + dt.timedelta(days=2), "intensity": "none", "volume_scale": 0.8,
+                             "note": "Easier day set by the coach: " + "; ".join(strain) + ". Normal training returns when these clear."}
+        ease_note = "Easy days brought forward (today and the next two): " + "; ".join(strain) + "."
     plan = [planned_session(today + dt.timedelta(days=i), cfg, paces) for i in range(mcfg.get("plan_days", 7))]
     extra0 = plan[0].extra
     yday = today - dt.timedelta(days=1)
@@ -396,8 +435,21 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             and unplanned_hard(activities, yday) and not planned_session(yday, cfg, paces).hard:
         plan[0] = downgrade(plan[0], paces, phase)
         extra_note = "You added a hard session yesterday that was not in the plan, so today's quality session becomes easy."
-    moved = move_missed(plan, activities, today, cfg, paces, phase) if live and not extra_note else None
+    moved = move_missed(plan, activities, today, cfg, paces, phase) if live and not extra_note and not ease_note else None
     plan[0], why = decide(plan[0], state, model, mcfg.get("readiness_floor", -1.0), paces, phase)
+    if ease_note:
+        why.insert(0, ease_note)
+    # mark the sessions that matter most, so a busy week loses the right ones
+    from .plan import key_sessions, plan_week
+    keys: dict = {}
+    for monday in sorted({s.date - dt.timedelta(days=s.date.weekday()) for s in plan}):
+        ph_w, _ = phase_for(monday, race)
+        if ph_w in ("base", "build", "peak"):
+            keys.update(key_sessions(plan_week(monday, cfg, paces), dist in ("marathon", "half")))
+    for s in plan:
+        k = keys.get(s.date)
+        if k and (s.hard or s.kind in ("long", "ride_long")):
+            s.notes.insert(0, f"Key session {k[0]} of {k[1]} this week: if the week gets tight, keep this one.")
     if moved:
         why.insert(0, moved)
     if fb_note:
@@ -429,7 +481,7 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
-            "hrv": hrv, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
+            "hrv": hrv, "strain": strain, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
     review = None
     try:

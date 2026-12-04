@@ -97,7 +97,8 @@ def sanitize(cfg: dict) -> dict:
 def day_adjust(cfg: dict, day: dt.date) -> dict:
     """The dated exceptions that apply on this day (later entries win)."""
     out: dict = {}
-    for o in cfg.get("overrides") or []:
+    auto = [cfg["_auto_ease"]] if cfg.get("_auto_ease") else []     # easy days the coach set itself (never saved)
+    for o in list(cfg.get("overrides") or []) + auto:
         a, b = _date(o.get("from")), _date(o.get("to") or o.get("from"))
         if a and b and a <= day <= b:
             out.update({k: v for k, v in o.items() if k not in ("from", "to")})
