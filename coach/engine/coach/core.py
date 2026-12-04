@@ -10,6 +10,7 @@ import datetime as dt
 import json
 
 from . import estimates, light
+from .settings import jsonable, sanitize
 from .athlete import build_paces, fmt_pace, fmt_time
 from .plan import DAYS, outline, phase_for, planned_session
 from .workouts import FAMILY, HARD, Session, downgrade, render
@@ -306,6 +307,7 @@ def move_missed(plan: list[Session], activities: list[dict], today: dt.date, cfg
 
 def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool = True, source: str = "github") -> dict:
     """data: athlete, wellness, activities, power, pace, hr_run, hr_ride (curves optional)."""
+    sanitize(cfg)
     mcfg = cfg.get("model", {})
     dist = cfg["goal"].get("distance", "marathon")
     wellness, activities = data.get("wellness") or [], data.get("activities") or []
@@ -394,7 +396,7 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
-            "cfg": {k: v for k, v in cfg.items() if not k.startswith("_")},
+            "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
     review = None
     try:

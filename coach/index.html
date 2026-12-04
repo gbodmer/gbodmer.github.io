@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <main id="app">
@@ -68,6 +68,21 @@
         <label>Strength training<select name="strength"><option value="home">Yes, at home</option><option value="gym">Yes, in a gym</option><option value="off">No</option></select></label>
         <label>Bike goal (W/kg)<input name="wkg" inputmode="decimal" placeholder="optional"></label>
       </div>
+      <div class="section-title">Fine tuning</div>
+      <div class="group">
+        <label>Training volume<select name="volume"><option value="0.7">30% less</option><option value="0.85">15% less</option><option value="1">Normal</option><option value="1.15">15% more</option><option value="1.3">30% more</option></select></label>
+        <label>Hard sessions per week<select name="hardmax"><option value="">Coach decides</option><option value="2">At most 2</option><option value="3">At most 3</option><option value="4">At most 4</option></select></label>
+        <label>When I'm tired<select name="caution"><option value="-0.7">Back off early</option><option value="-1">Normal</option><option value="-1.3">Let me push</option></select></label>
+      </div>
+      <div class="section-title">Time off, travel or an easy period</div>
+      <p class="muted small">Optional. Between these dates the coach limits each day and can skip hard sessions.</p>
+      <div class="group">
+        <label>From<input name="offFrom" type="date"></label>
+        <label>To<input name="offTo" type="date"></label>
+        <label>Most per day<select name="offMax"><option value="">No limit</option><option value="0">Rest</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select></label>
+        <label>Hard sessions<select name="offHard"><option value="yes">Allowed</option><option value="no">None</option></select></label>
+        <label>Bike available<select name="offBike"><option value="yes">Yes</option><option value="no">No</option></select></label>
+      </div>
       <div class="section-title">Optional</div>
       <div class="group">
         <label>Weekly fixed easy run<select name="fixedDay"><option value="">None</option><option value="mon">Monday</option><option value="tue">Tuesday</option><option value="wed">Wednesday</option><option value="thu">Thursday</option><option value="fri">Friday</option><option value="sat">Saturday</option><option value="sun">Sunday</option></select></label>
@@ -78,7 +93,7 @@
       <p class="muted small">The plan is written to your Intervals.icu calendar and from there to your watch. It is replanned whenever you open the app. This is a training aid, not medical advice: pain or illness beat any plan.</p>
       <div class="row">
         <button type="button" class="btn ghost" id="wizard-cancel">Cancel</button>
-        <button type="submit" class="btn">Create my plan</button>
+        <button type="submit" class="btn" id="wizard-save">Create my plan</button>
       </div>
     </form>
   </dialog>
@@ -109,6 +124,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

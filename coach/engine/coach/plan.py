@@ -14,7 +14,8 @@ from __future__ import annotations
 import datetime as dt
 
 from .athlete import Paces
-from .workouts import Session, render
+from .settings import day_adjust
+from .workouts import DOWNGRADE, Session, render
 
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -85,8 +86,28 @@ def plan_week(monday: dt.date, cfg: dict, paces: Paces) -> list[Session]:
     phase, weeks_out = phase_for(monday, race)
     out = _ramp(out, monday, cfg, paces, phase)
     _add_intensity(out, cfg, paces, phase, weeks_out)
+    _limit_hard(out, cfg, paces, phase)
     _add_strength(out, cfg, paces, phase, weeks_out, race)
     return out
+
+
+def _limit_hard(out: list[Session], cfg: dict, paces: Paces, phase: str) -> None:
+    """plan.hard_sessions_max: drop the least important hard sessions first
+    (extra session, fast finish, second quality day); the long run and the first quality day stay longest."""
+    limit = cfg.get("plan", {}).get("hard_sessions_max")
+    if limit is None:
+        return
+    def rank(s: Session) -> int:
+        return 0 if s.bonus else 1 if s.kind == "long_ff" else 2 if s.kind in ("mp_run", "race_reps", "ride_sweetspot", "ride_vo2", "ride_3015", "progression") else 3 if s.kind in ("threshold", "vo2") else 4
+    while sum(1 for s in out if s.hard and s.kind != "race") > limit:
+        cands = [i for i, s in enumerate(out) if s.hard and s.kind not in ("race", "test_5k", "ride_test") and not s.fixed]
+        if not cands:
+            break
+        i = min(cands, key=lambda j: (rank(out[j]), -j))
+        s = out[i]
+        kind = DOWNGRADE.get(s.kind, "easy")
+        mins = s.minutes if s.kind.startswith("long") else min(s.minutes, int(cfg.get("plan", {}).get("easy_minutes", 50)) if not kind.startswith("ride") else 60)
+        out[i] = render(Session(s.date, kind, mins), paces, phase)
 
 
 def _add_intensity(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int) -> None:
@@ -104,11 +125,14 @@ def _add_intensity(out: list[Session], cfg: dict, paces: Paces, phase: str, week
         return
     bike = cfg.get("sports", {}).get("bike", True)
     for i, s in enumerate(out):                                    # fast finish on a plain long run
-        if s.kind == "long" and s.minutes >= 60:
+        if s.kind == "long" and s.minutes >= 60 and day_adjust(cfg, s.date).get("intensity") != "none":
             out[i] = render(Session(s.date, "long_ff", s.minutes), paces, phase)
     best = None
     for i, s in enumerate(out):
         if s.fixed or s.hard or s.kind not in ("easy", "easy_strides", "ride_z2", "recovery"):
+            continue
+        a_i = day_adjust(cfg, s.date)
+        if a_i.get("intensity") == "none" or a_i.get("max_minutes") is not None or a_i.get("bike") is False:
             continue
         nxt, prev = out[(i + 1) % 7], out[i - 1]
         if nxt.hard or (prev.hard and not bike):                   # never before a hard day; run-only never after one
@@ -163,6 +187,13 @@ def _add_strength(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks
         cap = int(cfg["availability"].get(DAYS[i], 0))
         if s.fixed or s.kind in ("race", "rest", "long", "long_mp", "long_ff") or DAYS[i] in rest_days:
             continue
+        a_i = day_adjust(cfg, s.date)
+        if a_i.get("strength") is False or a_i.get("rest"):
+            continue
+        if a_i.get("max_minutes") is not None:
+            cap = int(a_i["max_minutes"])
+            if cap - min(s.minutes, 30) < mins:
+                continue
         if s.hard and not s.bonus:              # hard days stay as they are, except the bonus bike day ("hard days hard")
             continue
         if 0 <= (race - s.date).days < 10:      # nothing heavy in the last 10 days
@@ -237,12 +268,23 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     roles = _roles(avail, set(pcfg.get("rest_days", [])), {DAYS.index(k) for k in fixed_cfg}, second_long=bike)
     role = roles[wd]
     cap = int(avail.get(DAYS[wd], 0))
+    adj = day_adjust(cfg, day)                      # dated exceptions: travel, busy week, illness...
+    if adj.get("max_minutes") is not None:
+        cap = int(adj["max_minutes"])
+    if adj.get("bike") is not None:
+        bike = bool(adj["bike"])
+    vscale = float(adj.get("volume_scale", pcfg.get("volume_scale", 1.0)))
     days_to_race = (race - day).days
     recovery_week = phase in ("base", "build") and weeks_out % 4 == 3
 
     def rest() -> Session:
         return render(Session(day, "rest", 0), paces, phase)
 
+    if adj.get("rest") and day != race:
+        s = rest()
+        if adj.get("note"):
+            s.notes.append(str(adj["note"]))
+        return s
     if day == race:
         from .athlete import parse_time
         return render(Session(day, "race", round(parse_time(cfg["goal"]["target_time"]) / 60)), paces, phase)
@@ -255,6 +297,8 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     if role == "fixed":
         f = fixed_cfg[DAYS[wd]]
         minutes = int(f.get("minutes", 60))
+        if adj.get("max_minutes") is not None and cap < 20:
+            return rest()
         if cap:
             minutes = min(minutes, cap)
         s = Session(day, f.get("kind", "social"), minutes, fixed=True)
@@ -272,13 +316,14 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
 
     # Target length by role, never above the weekday cap.
     if role == "long":
-        minutes = min(cap, {"marathon": 165, "half": 125, "10k": 100, "5k": 90}[dist])
+        minutes = min(cap, int(pcfg.get("long_run_max") or {"marathon": 165, "half": 125, "10k": 100, "5k": 90}[dist]))
+        minutes = min(cap, int(minutes * vscale))
     elif role == "long2":
-        minutes = min(cap, 180)
+        minutes = min(cap, int(min(cap, int(pcfg.get("long_ride_max") or 180)) * vscale))
     elif role in ("q1", "q2"):
         minutes = min(cap, int(pcfg.get("quality_minutes", 75)))
     else:
-        minutes = min(cap, int(pcfg.get("easy_minutes", 50)))
+        minutes = min(cap, int(int(pcfg.get("easy_minutes", 50)) * vscale))
     scale = 1.0
     if recovery_week:
         scale = 0.75
@@ -347,12 +392,26 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
             kind = "ride_z2"
             minutes = int(min(cap, 60) * scale)
 
-    from .workouts import FAMILY
+    from .workouts import FAMILY, HARD
+    if not bike and kind.startswith("ride"):        # no bike on this day (travel): run easy instead, or rest
+        kind, minutes = ("easy", min(minutes, int(pcfg.get("easy_minutes", 50)))) if role in ("easy", "long2", "q2") else ("rest", 0)
+    if adj.get("intensity") == "none" and (kind in HARD or (kind == "long" and minutes >= 100)):
+        kind = DOWNGRADE.get(kind, "easy") if not kind.startswith("long") else "long"
+        minutes = min(minutes, 90 if kind == "long" else int(pcfg.get("easy_minutes", 50)) + 10)
+        mp_minutes = 0
+    if cap < 45 and kind in HARD:                   # too little time for a quality session: keep the day easy
+        kind, minutes, mp_minutes = ("easy_strides" if cap >= 30 else "easy"), cap, 0
+    minutes = min(minutes, cap)
+    if kind == "rest" or minutes < 15:
+        return rest()
     level = (cfg.get("_levels") or {}).get(FAMILY.get(kind, ""), 0)
     if kind == "mp_run" and level:
         mp_minutes = max(15, mp_minutes + 3 * max(-1, min(level, 2)))
-    s = Session(day, kind, max(minutes, 20), mp_minutes=mp_minutes, level=level)
-    return render(s, paces, phase)
+    s = Session(day, kind, max(minutes, 20) if cap >= 20 else minutes, mp_minutes=mp_minutes, level=level)
+    s = render(s, paces, phase)
+    if adj.get("note"):
+        s.notes.append(str(adj["note"]))
+    return s
 
 
 def outline(cfg: dict, paces: Paces, today: dt.date, max_weeks: int = 30) -> list[dict]:

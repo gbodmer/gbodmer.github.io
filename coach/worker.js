@@ -1,7 +1,7 @@
 // Runs the coach (the same Python code as the daily GitHub run) inside the phone, off the main thread.
 importScripts("py/pyodide.js");
 // Note: the site host does not serve files whose names start with "_", so the empty package file is created here.
-const FILES = ["athlete", "estimates", "plan", "workouts", "light", "core"];
+const FILES = ["athlete", "estimates", "plan", "workouts", "light", "core", "settings"];
 const ready = (async () => {
   const py = await loadPyodide({ indexURL: new URL("py/", self.location).href });
   py.FS.mkdirTree("/engine/coach");

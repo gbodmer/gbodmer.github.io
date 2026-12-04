@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "6";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "7";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -93,16 +93,27 @@ async function send(method, path, body) {
   return r.status === 204 ? null : r.json().catch(() => null);
 }
 const A = () => `/athlete/${encodeURIComponent(cfg.athlete)}`;
+const SETTINGS_ID = "garmin-coach-settings", SETTINGS_DATE = "2020-01-01";
+function deepMerge(base, over) {
+  const out = Array.isArray(base) ? [...base] : { ...base };
+  for (const [k, v] of Object.entries(over || {})) {
+    if (v == null) continue;
+    out[k] = v && typeof v === "object" && !Array.isArray(v) && out[k] && typeof out[k] === "object" && !Array.isArray(out[k]) ? deepMerge(out[k], v) : v;
+  }
+  return out;
+}
 const ACT_FIELDS = "id,start_date_local,type,name,moving_time,distance,icu_training_load,total_elevation_gain,average_heartrate,max_heartrate,icu_weighted_avg_watts,icu_average_watts,icu_intensity,calories,average_cadence,decoupling,icu_hr_zone_times,interval_summary,feel,icu_rpe,perceived_exertion";
 
 const LOADERS = {
   async core() {
-    const [athlete, wellness, events] = await Promise.all([
+    const [athlete, wellness, events, old] = await Promise.all([
       get(A()).catch(() => ({})),
       get(A() + "/wellness", { oldest: iso(addDays(today, -90)), newest: iso(today) }),
       get(A() + "/events", { oldest: iso(addDays(mondayOf(today), -1)), newest: iso(addDays(today, 7)) }),
+      get(A() + "/events", { oldest: SETTINGS_DATE, newest: SETTINGS_DATE }).catch(() => []),   // settings you saved in the app
     ]);
-    return { athlete: { sportSettings: athlete.sportSettings, icu_weight: athlete.icu_weight }, wellness, events, at: Date.now() };
+    let overlay = null; try { const n = old.find((e) => e.external_id === SETTINGS_ID); overlay = n ? JSON.parse(n.description) : null; } catch {}
+    return { athlete: { sportSettings: athlete.sportSettings, icu_weight: athlete.icu_weight }, wellness, events, overlay, at: Date.now() };
   },
   async acts() {
     const list = await get(A() + "/activities", { oldest: `${today.getFullYear() - 1}-01-01`, newest: iso(today), fields: ACT_FIELDS });
@@ -192,7 +203,10 @@ function demo() {
     ftp_model: { cp: 305, w_prime: 22500, secs: 480, watts: 352, date: iso(addDays(today, -75)), decay: 0.94, lo: 279, hi: 297 },
     pred: { "5k": { now: 1226, peak: 1129, km: 5 }, "10k": { now: 2542, peak: 2341, km: 10 }, half: { now: 5631, peak: 5181, km: 21.0975 }, marathon: { now: 11723, peak: 10809, km: 42.195 } },
     paces: { easy: [346, 314], marathon: 278, threshold: 259, interval: 235, rep: 221 } };
-  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, hr_caps: { easy: 150, long: 152, recovery: 139 },
+  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, source: "github",
+    cfg: { goal: { distance: "marathon", race_name: "Zurich Marathon", race_date: "2027-04-11", target_time: "2:59:00", ftp_wkg: 5 }, availability: { mon: 75, tue: 75, wed: 75, thu: 75, fri: 75, sat: 180, sun: 150 },
+      sports: { bike: true }, strength: { enabled: true, equipment: "gym", minutes: 25 }, plan: { intensity: "high", volume_scale: 1, rest_days: ["fri"] }, model: { readiness_floor: -1 }, fixed: { tue: { kind: "social", name: "Z1 run with Eirik", minutes: 60 } } },
+    hr_caps: { easy: 150, long: 152, recovery: 139 },
     review: { start: iso(addDays(mondayOf(today), -7)), end: iso(addDays(mondayOf(today), -1)), planned: 8, done: 7, compliance: 0.88, missed: ["Endurance ride 35'"], hard_done: 3, hard_planned: 3, hours: 6.4, planned_hours: 6.9, sessions: 7, run_km: 41, long_min: 86, load: 388, fitness_change: 2.1, avg_effort: 5.6, verdict: "Strong week: you did what was planned." },
     race_plan: { distance: "marathon", target: 10740, pace: 255, now: 11723, start_km: 5, start_pace: 261, rest_pace: 254, proven: false, long_runs: { count: 1, need_min: 120, longest_min: 140, longest_km: 27.2, drift: 6.1 },
       splits: [5, 10, 15, 20, 25, 30, 35, 40, 42.2].map((k) => ({ km: k, t: Math.round(261 * Math.min(k, 5) + 253.7 * Math.max(0, k - 5)) })),
@@ -851,8 +865,8 @@ function cfgFromProfile(p, weight, ftp) {
     performances: p.recent5k ? { "5k": p.recent5k } : {},
     goal: { distance: p.goal.distance, race_name: p.goal.name || "My race", race_date: p.goal.date, target_time: p.goal.target },
     availability: avail, sports: { bike: !!p.bike }, strength: { enabled: p.strength !== "off", equipment: p.strength === "gym" ? "gym" : "home", minutes: 25 },
-    plan: { rest_days: rest, intensity: p.intensity === "high" ? "high" : "standard", easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
-    model: { min_days: 60, readiness_floor: -1.0, history_days: 200, plan_days: 7 } };
+    plan: { rest_days: rest, intensity: p.intensity === "high" ? "high" : "standard", volume_scale: p.volume || 1, ...(p.hardmax ? { hard_sessions_max: p.hardmax } : {}), easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
+    model: { min_days: 60, readiness_floor: p.caution || -1.0, history_days: 200, plan_days: 7 }, overrides: (p.overrides || []).filter((o) => (o.to || o.from) >= iso(today)) };
   if (p.goal.wkg) c.goal.ftp_wkg = p.goal.wkg;
   if (p.fixed && p.fixed.day) c.fixed = { [p.fixed.day]: { kind: "social", name: p.fixed.name || "Easy run", minutes: p.fixed.minutes || 45 } };
   return c;
@@ -889,7 +903,9 @@ function reviewCard(rv) {
 function activeCfg(core, eng) {
   const profile = loadProfile(), ride = ((eng.athlete || {}).sportSettings || []).find((x) => (x.types || []).includes("Ride")) || {};
   if (profile) return cfgFromProfile(profile, eng.athlete.icu_weight, ride.ftp);
-  const note = coachNote(core.events); return note && note.data && note.data.cfg ? JSON.parse(JSON.stringify(note.data.cfg)) : null;
+  const note = coachNote(core.events); if (!(note && note.data && note.data.cfg)) return null;
+  const base = JSON.parse(JSON.stringify(note.data.cfg));
+  return core.overlay && core.overlay.settings ? deepMerge(base, core.overlay.settings) : base;
 }
 async function planPayload(extra) {
   const [core, acts, eng] = await Promise.all([need("core"), need("acts"), LOADERS.engine()]);
@@ -972,15 +988,27 @@ async function openWizard() {
   const f = $("#wizard-form"), p = loadProfile(), a = D.core ? analyse(D.core) : null, g = a ? goalOf(a) : null;
   const days = $("#wizard-days");
   if (!days.children.length) DAYKEYS.forEach((d, i) => days.append(h("label", {}, DAYNAMES[i], h("select", { name: "day_" + d }, [0, 30, 45, 60, 75, 90, 120, 150, 180, 210].map((m) => h("option", { value: m }, m ? fmtDur(m) : "Rest"))))));
-  const def = p || { goal: { distance: g?.distance || "half", name: a?.note ? g.race : "", date: a?.note ? g.date : iso(addDays(today, 112)), target: a?.note ? g.target : "", wkg: a?.note ? g.wkg : "" },
+  const eff = !p && D.core && a?.note?.data?.cfg ? deepMerge(a.note.data.cfg, (D.core.overlay || {}).settings || {}) : null;   // settings of the automatic run
+  wizardMode = eff ? "overlay" : "profile";
+  $("#wizard-save").textContent = eff || p ? "Save and replan" : "Create my plan";
+  const fx = eff && eff.fixed ? Object.entries(eff.fixed)[0] : null;
+  const def = p || (eff ? { goal: { distance: eff.goal.distance, name: eff.goal.race_name, date: eff.goal.race_date, target: eff.goal.target_time, wkg: eff.goal.ftp_wkg },
+    availability: eff.availability, bike: (eff.sports || {}).bike !== false, strength: (eff.strength || {}).enabled === false ? "off" : ((eff.strength || {}).equipment || "gym"),
+    intensity: (eff.plan || {}).intensity, volume: (eff.plan || {}).volume_scale, hardmax: (eff.plan || {}).hard_sessions_max, caution: (eff.model || {}).readiness_floor,
+    fixed: fx ? { day: fx[0], name: fx[1].name, minutes: fx[1].minutes } : null, recent5k: "" } : null) || { goal: { distance: g?.distance || "half", name: a?.note ? g.race : "", date: a?.note ? g.date : iso(addDays(today, 112)), target: a?.note ? g.target : "", wkg: a?.note ? g.wkg : "" },
     availability: { mon: 45, tue: 60, wed: 45, thu: 60, fri: 0, sat: 90, sun: 60 }, bike: false, strength: "home", fixed: null, recent5k: "" };
   f.elements.distance.value = def.goal.distance; f.elements.raceName.value = def.goal.name || ""; f.elements.race.value = def.goal.date; f.elements.target.value = def.goal.target || "";
   f.elements.intensity.value = def.intensity || "standard"; f.elements.wkg.value = def.goal.wkg || ""; f.elements.bike.value = def.bike ? "yes" : "no"; f.elements.strength.value = def.strength || "home";
   DAYKEYS.forEach((d) => { f.elements["day_" + d].value = def.availability[d] ?? 0; });
+  const near = (el, v) => { const opts = [...el.options].map((o) => o.value).filter((x) => x !== ""); el.value = v == null || v === "" ? el.options[0].value : opts.reduce((b, x) => (Math.abs(+x - +v) < Math.abs(+b - +v) ? x : b), opts[0]); };
+  near(f.elements.volume, def.volume ?? 1); f.elements.hardmax.value = def.hardmax ? String(def.hardmax) : ""; near(f.elements.caution, def.caution ?? -1);
+  DAYKEYS.forEach((d) => near(f.elements["day_" + d], def.availability[d] ?? 0));
+  for (const k of ["offFrom", "offTo"]) { f.elements[k].value = ""; f.elements[k].min = iso(today); }
+  f.elements.offMax.value = ""; f.elements.offHard.value = "yes"; f.elements.offBike.value = "yes";
   f.elements.fixedDay.value = def.fixed?.day || ""; f.elements.fixedName.value = def.fixed?.name || ""; f.elements.fixedMin.value = def.fixed?.minutes || ""; f.elements.recent5k.value = def.recent5k || "";
   f.elements.race.min = iso(addDays(today, 7));
   $("#wizard-hint").className = "muted small";
-  $("#wizard-hint").textContent = a?.note?.data?.source === "github" ? "Your plan is currently created by your automatic daily run, with its own settings. What you set here is only used when the app plans for you, for example when that run is late."
+  $("#wizard-hint").textContent = eff ? "These are the settings your coach is using now. Change anything and save: the app replans at once and your automatic morning run uses the same settings from then on."
     : "A few answers and the coach builds a plan from your own training data.";
   const hint = async () => {
     const box = $("#wizard-suggest"); box.textContent = "";
@@ -1007,10 +1035,35 @@ $("#wizard-form").addEventListener("submit", (ev) => {
   let target = v("target");
   // "1:45" for a half or marathon means hours:minutes; for 5k/10k "22:30" means minutes:seconds
   if (/^\d+:\d\d$/.test(target) && (v("distance") === "half" || v("distance") === "marathon") && +target.split(":")[0] <= 6) target += ":00";
-  saveProfile({ goal: { distance: v("distance"), name: v("raceName"), date: v("race"), target, wkg: parseFloat(v("wkg")) || null }, availability,
-    bike: v("bike") === "yes", intensity: v("intensity"), strength: v("strength"), fixed: v("fixedDay") ? { day: v("fixedDay"), name: v("fixedName"), minutes: Math.min(parseInt(v("fixedMin")) || 45, availability[v("fixedDay")] || 45) } : null, recent5k: v("recent5k") });
-  $("#wizard").close(); $("#wizard-hint").className = "muted small"; planState.ran = false; ensurePlan(true);
+  const off = v("offFrom") ? { from: v("offFrom"), to: v("offTo") || v("offFrom"), ...(v("offMax") !== "" ? (+v("offMax") === 0 ? { rest: true } : { max_minutes: +v("offMax") }) : {}),
+    ...(v("offHard") === "no" ? { intensity: "none" } : {}), ...(v("offBike") === "no" ? { bike: false } : {}), note: "Time off / travel (set in the app)" } : null;
+  const fixed = v("fixedDay") ? { day: v("fixedDay"), name: v("fixedName"), minutes: Math.min(parseInt(v("fixedMin")) || 45, availability[v("fixedDay")] || 45) } : null;
+  const prof = { goal: { distance: v("distance"), name: v("raceName"), date: v("race"), target, wkg: parseFloat(v("wkg")) || null }, availability,
+    bike: v("bike") === "yes", intensity: v("intensity"), strength: v("strength"), volume: +v("volume"), hardmax: v("hardmax") ? +v("hardmax") : null, caution: +v("caution"), fixed, recent5k: v("recent5k") };
+  $("#wizard").close(); $("#wizard-hint").className = "muted small";
+  if (cfg.demo) return;
+  if (wizardMode === "overlay") return saveOverlay(prof, off);
+  const prev = loadProfile(); prof.overrides = [...((prev && prev.overrides) || []).filter((o) => (o.to || o.from) >= iso(today)), ...(off ? [off] : [])];
+  saveProfile(prof); planState.ran = false; ensurePlan(true);
 });
+// Automatic-run users: store the edits as an overlay in the Intervals.icu calendar, where the morning run reads them too.
+let wizardMode = "profile";
+async function saveOverlay(prof, off) {
+  planState.error = ""; planState.busy = "Saving your settings…"; renderTab(true);
+  try {
+    const core = await need("core"), note = coachNote(core.events), base = (note && note.data && note.data.cfg) || {};
+    const prevOver = ((core.overlay || {}).settings || {}).overrides || base.overrides || [];
+    const settings = { goal: { distance: prof.goal.distance, race_name: prof.goal.name || base.goal?.race_name, race_date: prof.goal.date, target_time: prof.goal.target, ...(prof.goal.wkg ? { ftp_wkg: prof.goal.wkg } : {}) },
+      availability: prof.availability, sports: { bike: prof.bike }, strength: { enabled: prof.strength !== "off", ...(prof.strength !== "off" ? { equipment: prof.strength } : {}) },
+      plan: { intensity: prof.intensity === "high" ? "high" : "standard", volume_scale: prof.volume, ...(prof.hardmax ? { hard_sessions_max: prof.hardmax } : {}) }, model: { readiness_floor: prof.caution },
+      overrides: [...prevOver.filter((o) => String(o.to || o.from) >= iso(today)), ...(off ? [off] : [])],
+      ...(prof.fixed ? { fixed: { [prof.fixed.day]: { kind: "social", name: prof.fixed.name || "Easy run", minutes: prof.fixed.minutes } } } : {}) };
+    const overlay = { updated_at: new Date().toISOString(), settings };
+    await send("POST", A() + "/events/bulk?upsert=true", [{ category: "NOTE", start_date_local: SETTINGS_DATE + "T00:00:00", name: "Coach settings (edited in the app)", description: JSON.stringify(overlay), external_id: SETTINGS_ID }]);
+    D.core.overlay = overlay; cache.set("core", D.core);
+    planState.busy = ""; planState.ran = false; await ensurePlan(true);
+  } catch (e) { planState.busy = ""; planState.error = e.message; renderTab(true); }
+}
 $("#wizard").addEventListener("click", (e) => { if (e.target.id === "wizard") e.target.close(); });
 $("#plan-btn").addEventListener("click", () => { $("#settings").close(); if (!cfg.athlete || !cfg.key) return openSettings(); openWizard(); });
 $("#replan-btn").addEventListener("click", () => { $("#settings").close(); const n = D.core ? coachNote(D.core.events) : null; if (loadProfile() || (n && n.data && n.data.cfg)) { planState.ran = false; ensurePlan(true); } else openWizard(); });
