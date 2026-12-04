@@ -554,7 +554,7 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
-            "hrv": hrv, "strain": strain, "mind": mind, "overload": overload, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
+            "hrv": hrv, "strain": strain, "mind": mind, "overload": overload, "config_changed_at": cfg.get("_config_changed_at"), "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
     review = None
     try:

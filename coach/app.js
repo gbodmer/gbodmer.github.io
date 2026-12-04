@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "12";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "13";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -441,8 +441,7 @@ async function changeOverrides(fn, msg, done) {
       // automatic daily run: keep the change with your settings so tomorrow's run uses it too
       planState.error = ""; planState.busy = msg; renderTab(true);
       const core = await need("core"), note = coachNote(core.events), data = (note && note.data) || {}, base = data.cfg || {};
-      const stale = /newer than the edits/.test(String(data.settings_from || ""));
-      const prev = (!stale && core.overlay && core.overlay.settings) || {};
+      const prev = freshOverlay(core, data) || {};
       const overlay = { updated_at: new Date().toISOString(), settings: { ...prev, overrides: upd(prev.overrides || base.overrides) } };
       await send("POST", A() + "/events/bulk?upsert=true", [{ category: "NOTE", start_date_local: SETTINGS_DATE + "T00:00:00", name: "Coach settings (edited in the app)", description: JSON.stringify(overlay), external_id: SETTINGS_ID }]);
       D.core.overlay = overlay; cache.set("core", D.core); planState.busy = "";
@@ -1034,12 +1033,22 @@ function reviewCard(rv) {
 }
 
 // ---------- planning in the phone ----------
+// In-app edits count only while they are newer than the last change to the settings file in the repository.
+function freshOverlay(core, data) {
+  const o = core && core.overlay; if (!(o && o.settings)) return null;
+  const at = data && data.config_changed_at;
+  const mine = Date.parse(o.updated_at || ""), repo = Date.parse(at || "");
+  if (at && !isNaN(repo) ? !(mine >= repo) : /newer than the edits/.test(String((data && data.settings_from) || ""))) return null;
+  return o.settings;
+}
 function activeCfg(core, eng) {
   const profile = loadProfile(), ride = ((eng.athlete || {}).sportSettings || []).find((x) => (x.types || []).includes("Ride")) || {};
   if (profile) return cfgFromProfile(profile, eng.athlete.icu_weight, ride.ftp);
   const note = coachNote(core.events); if (!(note && note.data && note.data.cfg)) return null;
-  const base = JSON.parse(JSON.stringify(note.data.cfg));
-  return core.overlay && core.overlay.settings ? deepMerge(base, core.overlay.settings) : base;
+  const base = JSON.parse(JSON.stringify(note.data.cfg)), mine = freshOverlay(core, note.data);
+  const c = mine ? deepMerge(base, mine) : base;
+  c._config_changed_at = note.data.config_changed_at || null; c._settings_from = note.data.settings_from || "config.toml";
+  return c;
 }
 async function planPayload(extra) {
   const [core, acts, eng] = await Promise.all([need("core"), need("acts"), LOADERS.engine()]);
@@ -1122,7 +1131,7 @@ async function openWizard() {
   const f = $("#wizard-form"), p = loadProfile(), a = D.core ? analyse(D.core) : null, g = a ? goalOf(a) : null;
   const days = $("#wizard-days");
   if (!days.children.length) DAYKEYS.forEach((d, i) => days.append(h("label", {}, DAYNAMES[i], h("select", { name: "day_" + d }, [0, 30, 45, 60, 75, 90, 120, 150, 180, 210].map((m) => h("option", { value: m }, m ? fmtDur(m) : "Rest"))))));
-  const eff = !p && D.core && a?.note?.data?.cfg ? deepMerge(a.note.data.cfg, (D.core.overlay || {}).settings || {}) : null;   // settings of the automatic run
+  const eff = !p && D.core && a?.note?.data?.cfg ? deepMerge(a.note.data.cfg, freshOverlay(D.core, a.note.data) || {}) : null;   // settings of the automatic run
   wizardMode = eff ? "overlay" : "profile";
   $("#wizard-save").textContent = eff || p ? "Save and replan" : "Create my plan";
   const fx = eff && eff.fixed ? Object.entries(eff.fixed)[0] : null;
@@ -1190,7 +1199,7 @@ async function saveOverlay(prof, off) {
   planState.error = ""; planState.busy = "Saving your settings…"; renderTab(true);
   try {
     const core = await need("core"), note = coachNote(core.events), base = (note && note.data && note.data.cfg) || {};
-    const prevOver = ((core.overlay || {}).settings || {}).overrides || base.overrides || [];
+    const prevOver = (freshOverlay(core, note && note.data) || {}).overrides || base.overrides || [];
     const noRace = ["fitness", "ftp"].includes(prof.goal.distance);
     const settings = { goal: { distance: prof.goal.distance, race_name: noRace ? "" : prof.goal.name || base.goal?.race_name, race_date: noRace ? "" : prof.goal.date, target_time: noRace ? "" : prof.goal.target, ...(prof.goal.wkg ? { ftp_wkg: prof.goal.wkg } : {}) },
       availability: prof.availability, sports: { bike: prof.bike, run: prof.focus !== "bikeonly" }, strength: { enabled: prof.strength !== "off", ...(prof.strength !== "off" ? { equipment: prof.strength } : {}) },

@@ -158,10 +158,20 @@ def jsonable(cfg: dict) -> dict:
     return conv(cfg)
 
 
+def _moment(text) -> float | None:
+    """A timestamp in any ISO form (with Z or an offset) as seconds, so times from different clocks compare correctly."""
+    try:
+        t = dt.datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+        return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)).timestamp()
+    except (ValueError, TypeError):
+        return None
+
+
 def apply_overlay(cfg: dict, overlay: dict | None, config_changed_at: str | None) -> tuple[dict, str]:
     """Merge the app's saved edits over config.toml when they are the newer change."""
     if not overlay or not isinstance(overlay.get("settings"), dict):
         return cfg, "config.toml"
-    if config_changed_at and str(overlay.get("updated_at", "")) < config_changed_at:
+    mine, repo = _moment(overlay.get("updated_at")), _moment(config_changed_at)
+    if repo is not None and (mine is None or mine < repo):
         return cfg, "config.toml (newer than the edits saved in the app)"
     return deep_merge(cfg, overlay["settings"]), f"config.toml + edits saved in the app on {str(overlay.get('updated_at', ''))[:10]}"
