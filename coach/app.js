@@ -3,6 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
+const APP_VERSION = "5";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -834,7 +835,7 @@ const planState = { busy: "", error: "", ran: false };
 const engine = (() => {
   let w = null, seq = 0; const pending = {};
   return { run(payload) {
-    if (!w) { w = new Worker("worker.js"); w.onmessage = (e) => { const p = pending[e.data.id]; if (!p) return; delete pending[e.data.id]; e.data.error ? p.reject(new Error(e.data.error)) : p.resolve(e.data.result); };
+    if (!w) { w = new Worker("worker.js?v=" + APP_VERSION); w.onmessage = (e) => { const p = pending[e.data.id]; if (!p) return; delete pending[e.data.id]; e.data.error ? p.reject(new Error(e.data.error)) : p.resolve(e.data.result); };
       w.onerror = (e) => { Object.keys(pending).forEach((k) => { pending[k].reject(new Error(e.message || "The coach could not start")); delete pending[k]; }); w = null; }; }
     return new Promise((resolve, reject) => { const id = ++seq; pending[id] = { resolve, reject }; w.postMessage({ id, payload: JSON.stringify(payload) }); });
   } };
@@ -1032,7 +1033,7 @@ async function renderTab(keepScroll) {
     const at = await TABS[tab][1](holder);
     if (seq !== renderSeq) return;
     root.replaceChildren(holder); root.dataset.tab = tab;
-    $("#updated").textContent = (cfg.demo ? "Demo data · " : "") + "Updated " + new Date(at || Date.now()).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) + " · pull down to refresh";
+    $("#updated").textContent = (cfg.demo ? "Demo data · " : "") + "Updated " + new Date(at || Date.now()).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) + " · pull down to refresh · v" + APP_VERSION;
     if (keepScroll) window.scrollTo(0, y);
   } catch (err) { if (seq === renderSeq) { delete root.dataset.tab; renderEmpty(err.message); } }
 }
@@ -1084,5 +1085,5 @@ document.addEventListener("touchend", () => { if (y0 != null && pulled > 110) re
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !document.querySelector("dialog[open]")) renderTab(true); });
 
 $("#date").textContent = today.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).then((r) => r.update()).catch(() => {});
 renderTab();

@@ -1,6 +1,6 @@
 // Offline cache for the Coach app. Scope is /coach/ only, so the rest of
 // gbodmer.github.io is never touched. API calls always go to the network.
-const CACHE = "coach-v3", RUNTIME = "coach-py-0.27.7";
+const CACHE = "coach-v5", RUNTIME = "coach-py-0.27.7";
 const SHELL = ["./", "index.html", "style.css", "app.js", "worker.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,7 +18,8 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // everything else: network first, fall back to cache (so updates arrive, offline still works)
-  e.respondWith(fetch(e.request).then((r) => {
+  // "no-cache" = always check with the server first, so a new release is picked up at once
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then((r) => {
     const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request)));
 });

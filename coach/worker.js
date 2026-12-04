@@ -7,7 +7,7 @@ const ready = (async () => {
   py.FS.mkdirTree("/engine/coach");
   py.FS.writeFile("/engine/coach/__init__.py", "");
   await Promise.all(FILES.map(async (f) => {
-    const r = await fetch(`engine/coach/${f}.py`);
+    const r = await fetch(`engine/coach/${f}.py${self.location.search}`, { cache: "no-cache" });
     if (!r.ok) throw new Error("coach file missing: " + f);
     py.FS.writeFile(`/engine/coach/${f}.py`, await r.text());
   }));
