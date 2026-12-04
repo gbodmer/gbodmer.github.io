@@ -76,6 +76,8 @@ def sanitize(cfg: dict) -> dict:
         x = {"from": a, "to": b}
         if o.get("max_minutes") is not None:
             x["max_minutes"] = _clamp(o["max_minutes"], 0, 300, 0)
+        if o.get("minutes") is not None:        # "today I have exactly this long": the session is rebuilt to use it
+            x["minutes"] = _clamp(o["minutes"], 15, 300, 60)
         if o.get("rest"):
             x["rest"] = True
         if o.get("intensity") in ("none", "standard"):

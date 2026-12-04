@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "7";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "8";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -203,7 +203,7 @@ function demo() {
     ftp_model: { cp: 305, w_prime: 22500, secs: 480, watts: 352, date: iso(addDays(today, -75)), decay: 0.94, lo: 279, hi: 297 },
     pred: { "5k": { now: 1226, peak: 1129, km: 5 }, "10k": { now: 2542, peak: 2341, km: 10 }, half: { now: 5631, peak: 5181, km: 21.0975 }, marathon: { now: 11723, peak: 10809, km: 42.195 } },
     paces: { easy: [346, 314], marathon: 278, threshold: 259, interval: 235, rep: 221 } };
-  const data = { v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, source: "github",
+  const data = { hrv: { now: 91, low: 86, high: 97, nights: 6, status: "normal" }, v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, source: "github",
     cfg: { goal: { distance: "marathon", race_name: "Zurich Marathon", race_date: "2027-04-11", target_time: "2:59:00", ftp_wkg: 5 }, availability: { mon: 75, tue: 75, wed: 75, thu: 75, fri: 75, sat: 180, sun: 150 },
       sports: { bike: true }, strength: { enabled: true, equipment: "gym", minutes: 25 }, plan: { intensity: "high", volume_scale: 1, rest_days: ["fri"] }, model: { readiness_floor: -1 }, fixed: { tue: { kind: "social", name: "Z1 run with Eirik", minutes: 60 } } },
     hr_caps: { easy: 150, long: 152, recovery: 139 },
@@ -416,6 +416,42 @@ function workoutCard(e, a, why, date) {
     notes.length ? h("p", { class: "muted small" }, notes.join(" ")) : null,
     why && why.length ? h("ul", { class: "why" }, why.map((x) => h("li", {}, x.replace(/^- /, "")))) : null);
 }
+// Change the time you have on one day: the coach rebuilds that session for it and sends it out at once.
+function timeRow(d, total, a) {
+  const dayIso = iso(d), start = Math.min(240, Math.max(20, Math.round(total / 5) * 5));
+  const set = (((a.note || {}).data || {}).cfg || {}).overrides || [];
+  const mine = set.some((o) => String(o.from) === dayIso && o.minutes != null);
+  let val = start;
+  const lab = h("b", { class: "tval" }, fmtDur(val));
+  const go = h("button", { class: "btn wide hide", onclick: () => setDayMinutes(dayIso, val) }, "Rebuild and send to watch");
+  const step = (n) => { val = Math.min(240, Math.max(20, val + n)); lab.textContent = fmtDur(val); go.classList.toggle("hide", val === start); };
+  return h("div", { class: "timerow" },
+    h("div", { class: "trow" }, h("span", { class: "muted small" }, mine ? "Time you set for this day" : "Time for this day"),
+      h("span", { class: "stepper" }, h("button", { class: "chip", "aria-label": "15 minutes less", onclick: () => step(-15) }, "−15"), lab, h("button", { class: "chip", "aria-label": "15 minutes more", onclick: () => step(15) }, "+15"))),
+    go, mine ? h("button", { class: "btn ghost wide", onclick: () => setDayMinutes(dayIso, null) }, "Back to the coach's own plan") : null);
+}
+async function setDayMinutes(dayIso, minutes) {
+  if (cfg.demo) { planState.warn = "This is demo data. Sign in to change your own workouts."; return renderTab(true); }
+  if (planState.busy) return;
+  const upd = (list) => [...(list || []).filter((o) => String(o.to || o.from) >= iso(today) && !(String(o.from) === dayIso && o.minutes != null)), ...(minutes ? [{ from: dayIso, minutes }] : [])];
+  const msg = minutes ? `Rebuilding ${pDate(dayIso).toLocaleDateString(undefined, { weekday: "long" })} for ${fmtDur(minutes)}…` : "Restoring the coach's own plan…";
+  try {
+    const prof = loadProfile();
+    if (prof) { prof.overrides = upd(prof.overrides); saveProfile(prof); }
+    else {
+      // automatic daily run: store the change with your settings so tomorrow's run keeps it
+      planState.error = ""; planState.busy = msg; renderTab(true);
+      const core = await need("core"), note = coachNote(core.events), data = (note && note.data) || {}, base = data.cfg || {};
+      const stale = /newer than the edits/.test(String(data.settings_from || ""));
+      const prev = (!stale && core.overlay && core.overlay.settings) || {};
+      const overlay = { updated_at: new Date().toISOString(), settings: { ...prev, overrides: upd(prev.overrides || base.overrides) } };
+      await send("POST", A() + "/events/bulk?upsert=true", [{ category: "NOTE", start_date_local: SETTINGS_DATE + "T00:00:00", name: "Coach settings (edited in the app)", description: JSON.stringify(overlay), external_id: SETTINGS_ID }]);
+      D.core.overlay = overlay; cache.set("core", D.core); planState.busy = "";
+    }
+    planState.ran = false; await ensurePlan(true, msg);
+    if (!planState.error) { planState.warn = "Sent. Your watch picks it up at its next sync: open Garmin Connect on your phone to sync right away. " + (planState.warn || ""); renderTab(true); }
+  } catch (e) { planState.busy = ""; planState.error = e.message; renderTab(true); }
+}
 function strengthCard(e) {
   const lines = (e.description || "").split("\n").map((x) => x.trim()).filter(Boolean);
   const moves = lines.filter((x) => x.includes(":")), notes = lines.filter((x) => !x.includes(":"));
@@ -452,7 +488,7 @@ async function renderToday(root) {
     const txt = d.toFixed(digits).replace(/^-(0(?:\.0+)?)$/, "$1");
     return h("div", { class: `d ${cls}` }, `${d > 0 && !/^0(\.0+)?$/.test(txt) ? "+" : ""}${txt}${unit} vs avg`);
   };
-  const sl = L.sleepSecs ? L.sleepSecs / 3600 : null, out = [];
+  const sl = L.sleepSecs ? L.sleepSecs / 3600 : null, out = [], hv = (a.note && a.note.data && a.note.data.hrv) || null;
   out.push(card(
     h("div", { class: "hero" },
       h("div", { class: "ring-wrap" }, ring((sc ?? 0) / 100, color), h("div", { class: "ring-center" }, h("div", {}, h("b", {}, sc ?? "–"), h("span", {}, "Readiness")))),
@@ -462,7 +498,9 @@ async function renderToday(root) {
     h("div", { class: "stats" },
       h("div", { class: "stat" }, h("div", { class: "k" }, "HRV"), h("div", { class: "v" }, L.hrv != null ? Math.round(L.hrv) : "–", h("small", {}, " ms")), delta(L.hrv, a.base.hrv, false, " ms")),
       h("div", { class: "stat" }, h("div", { class: "k" }, "Resting HR"), h("div", { class: "v" }, L.restingHR ?? "–", h("small", {}, " bpm")), delta(L.restingHR, a.base.rhr, true, "")),
-      h("div", { class: "stat" }, h("div", { class: "k" }, "Sleep"), h("div", { class: "v" }, sl ? fmtDur(sl * 60).replace(" min", "m") : "–"), delta(sl, a.base.sleep, false, " h", 1)))));
+      h("div", { class: "stat" }, h("div", { class: "k" }, "Sleep"), h("div", { class: "v" }, sl ? fmtDur(sl * 60).replace(" min", "m") : "–"), delta(sl, a.base.sleep, false, " h", 1))),
+    hv ? h("p", { class: "muted small hrvline" }, h("i", { class: "dotc " + hv.status }), `7-day HRV ${Math.round(hv.now)} ms, your normal range ${Math.round(hv.low)}–${Math.round(hv.high)}. `,
+      hv.status === "low" ? "Below normal: the coach cuts hard work until it recovers." : hv.status === "high" ? "Above normal: you are absorbing the training." : "In range: train as planned.") : null));
 
   const more = WELL.map((m) => ({ m, l: lastVal(a.w, m.k) })).filter((x) => x.l && x.l.age <= 14);
   if (more.length) out.push(h("div", { class: "tiles", style: "margin-bottom:12px" }, more.slice(0, 9).map(({ m, l }) => tile(m.n, num(l.v, m.d || 0), m.u, ago(l.age)))));
@@ -480,6 +518,8 @@ async function renderToday(root) {
   const why = a.note && a.note.date === iso(today) ? a.note.why : null;
   out.push(title("Today's session"), workoutCard(todayW, a, why));
   if (todayS) out.push(strengthCard(todayS));
+  const dayTotal = (e, sx) => ((e ? e.moving_time || 0 : 0) + (sx ? sx.moving_time || 0 : 0)) / 60;
+  if (todayW && (canPlan || cfg.demo)) out.push(timeRow(today, dayTotal(todayW, todayS), a));
   extras.filter((e) => e.start_date_local.slice(0, 10) === iso(today)).forEach((e) => out.push(/weight/i.test(e.type || "") ? strengthCard(e) : workoutCard(e, a, null)));
   if (canPlan || cfg.demo) out.push(h("div", { class: "center", style: "margin-bottom:12px" }, h("button", { class: "btn ghost", onclick: () => openExtra() }, "＋ I have extra time today")));
   const fbBox = h("div", {}); out.push(fbBox);
@@ -495,7 +535,7 @@ async function renderToday(root) {
   const week = h("div", { class: "week" }), detail = h("div", { style: "margin-top:12px" });
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, i), e = on(wk, d), sx = on(strength, d), type = e ? sportOf(e.type) : "rest";
-    const btn = h("button", { class: "day" + (i === 0 ? " sel" : ""), onclick: () => { week.querySelectorAll(".day").forEach((x) => x.classList.remove("sel")); btn.classList.add("sel"); detail.replaceChildren(...(i === 0 ? [] : [workoutCard(e, a, null, d), sx ? strengthCard(sx) : null].filter(Boolean))); } },
+    const btn = h("button", { class: "day" + (i === 0 ? " sel" : ""), onclick: () => { week.querySelectorAll(".day").forEach((x) => x.classList.remove("sel")); btn.classList.add("sel"); detail.replaceChildren(...(i === 0 ? [] : [workoutCard(e, a, null, d), sx ? strengthCard(sx) : null, e && (canPlan || cfg.demo) ? timeRow(d, dayTotal(e, sx), a) : null].filter(Boolean))); } },
       h("div", { class: "dn" }, i === 0 ? "Today" : WD[d.getDay()]), h("div", { class: "dd" }, d.getDate()),
       h("div", { class: "dot", style: `background:${e ? kindColor(e.name) : "var(--fill)"}` }, icon(type, e ? "#fff" : "var(--muted)")),
       h("div", { class: "dm" }, e ? fmtDur((e.moving_time || 0) / 60).replace(" min", "′") : "Rest"), h("div", { class: "plus" }, sx ? "+ gym" : ""));
@@ -1022,8 +1062,8 @@ async function openWizard() {
   $("#wizard").showModal(); $("#wizard").scrollTop = 0;
 }
 // Self-check used by automated tests: runs the real in-phone coach on demo data, writes nothing.
-window.coachSelfTest = async () => {
-  const dm = demo(), prof = { goal: { distance: "half", name: "Test race", date: iso(addDays(today, 100)), target: "1:35:00" }, availability: { mon: 60, tue: 60, wed: 45, thu: 60, fri: 0, sat: 120, sun: 60 }, bike: true, strength: "home", fixed: { day: "tue", name: "Easy run with a friend", minutes: 45 } };
+window.coachSelfTest = async (overrides) => {
+  const dm = demo(), prof = { goal: { distance: "half", name: "Test race", date: iso(addDays(today, 100)), target: "1:35:00" }, availability: { mon: 60, tue: 60, wed: 45, thu: 60, fri: 0, sat: 120, sun: 60 }, bike: true, strength: "home", fixed: { day: "tue", name: "Easy run with a friend", minutes: 45 }, overrides: overrides || [] };
   return engine.run({ today: iso(today), cfg: cfgFromProfile(prof, 70.8, 300), data: { extra: { minutes: 45, sport: "any", variant: 0 }, athlete: dm.core.athlete, wellness: dm.core.wellness, pace: { list: dm.curves.pace }, power: { list: dm.curves.power },
     activities: dm.acts.list.slice(-200).map((x) => ({ start_date_local: x.start_date_local, type: x.type, moving_time: x.moving_time, icu_training_load: x.icu_training_load })) } });
 };

@@ -13,7 +13,7 @@ from . import estimates, light
 from .settings import jsonable, sanitize
 from .athlete import build_paces, fmt_pace, fmt_time
 from .plan import DAYS, outline, phase_for, planned_session
-from .workouts import FAMILY, HARD, Session, downgrade, render
+from .workouts import FAMILY, HARD, Session, downgrade, reduce, render
 
 EXTERNAL_PREFIX = "garmin-coach-"
 TERMINAL = {"rest"}
@@ -21,6 +21,25 @@ TERMINAL = {"rest"}
 
 def _nan(x) -> bool:
     return x is None or (isinstance(x, float) and x != x)
+
+
+def hrv_status(wellness: list[dict], today: dt.date) -> dict | None:
+    """HRV-guided training as used in the studies: compare the 7-day average
+    with your own normal range (the previous 30 recorded nights, +/- half a
+    standard deviation). Below the range = hold back on hard work."""
+    import math
+    rows = sorted((r for r in wellness if r.get("hrv") and r.get("id", "") <= today.isoformat()), key=lambda r: r["id"])
+    week_ago = (today - dt.timedelta(days=7)).isoformat()
+    recent = [math.log(r["hrv"]) for r in rows if r["id"] > week_ago]
+    base = [math.log(r["hrv"]) for r in rows if r["id"] <= week_ago][-30:]
+    if len(recent) < 4 or len(base) < 10:
+        return None
+    mean = sum(base) / len(base)
+    sd = (sum((x - mean) ** 2 for x in base) / (len(base) - 1)) ** 0.5
+    now = sum(recent) / len(recent)
+    lo, hi = mean - 0.5 * sd, mean + 0.5 * sd
+    return {"now": round(math.exp(now), 1), "low": round(math.exp(lo), 1), "high": round(math.exp(hi), 1), "nights": len(recent),
+            "status": "low" if now < lo else "high" if now > hi else "normal"}
 
 
 def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Session, list[str]]:
@@ -45,6 +64,13 @@ def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Sessio
     elif r < -0.75 and s.hard:
         why.append(f"Readiness {r:+.1f} is low: no hard session today.")
         s = downgrade(s, paces, phase)
+    elif s.hard and (state.get("hrv_trend") or {}).get("status") == "low" and s.kind not in ("long", "long_mp", "long_ff", "race"):
+        h = state["hrv_trend"]
+        why.append(f"Your 7-day HRV ({h['now']:.0f} ms) is below your normal range ({h['low']:.0f}-{h['high']:.0f}): the hard part is cut by a third.")
+        s = reduce(s, paces, phase)
+    elif s.hard and -0.75 <= r < -0.35 and s.kind not in ("race", "test_5k", "ride_test"):
+        why.append(f"Readiness {r:+.1f} is a little below normal: same session, about a third less hard work.")
+        s = reduce(s, paces, phase)
     ctl, atl = state.get("ctl"), state.get("atl")
     if s.hard and not _nan(ctl) and not _nan(atl) and ctl >= 15 and atl / ctl > 1.5:
         why.append(f"Your last 7 days were {atl / ctl:.1f}x your normal load: too big a jump, so no hard session today.")
@@ -57,6 +83,10 @@ def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Sessio
         if mean[0] - spread[0] >= floor:
             why.append(f"'{s.name}' -> predicted tomorrow {mean[0]:+.2f} (±{spread[0]:.2f}), above floor {floor:+.1f}.")
             break
+        if s.hard and s.scale >= 1 and s.kind not in ("race", "test_5k", "ride_test"):   # first try the reduced version
+            why.append(f"'{s.name}' -> predicted tomorrow {mean[0]:+.2f} (±{spread[0]:.2f}) below floor: trying a reduced version.")
+            s = reduce(s, paces, phase)
+            continue
         why.append(f"'{s.name}' -> predicted tomorrow {mean[0]:+.2f} (±{spread[0]:.2f}) below floor: easing off.")
         s = downgrade(s, paces, phase)
     return s, why
@@ -342,6 +372,9 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
 
     start = data.get("start") or (today - dt.timedelta(days=mcfg.get("history_days", 400)))
     model, state = (model_factory or light.fit)(cfg, wellness, activities, start, today)
+    hrv = hrv_status(wellness, today)
+    if hrv:
+        state["hrv_trend"] = hrv
     extra_note = None
     fb_note = None
     fb = day_feedback(activities, today - dt.timedelta(days=1)) if live else None
@@ -396,7 +429,7 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
-            "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
+            "hrv": hrv, "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
     review = None
     try:

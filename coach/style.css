@@ -183,3 +183,16 @@ svg { max-width: 100%; }
 .chip { border: 0; border-radius: 999px; padding: 8px 14px; font: 600 14px -apple-system, sans-serif; background: var(--fill); color: var(--text); }
 .chip.on { background: var(--blue); color: #fff; }
 .sheet .section-title { font-size: 17px; margin: 16px 4px 4px; }
+
+/* v8: change the time of a day */
+.timerow { background: var(--card); border-radius: 16px; padding: 12px 14px; margin: -4px 0 12px; display: grid; gap: 10px; }
+.trow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.stepper { display: inline-flex; align-items: center; gap: 10px; }
+.stepper .chip { min-width: 52px; padding: 9px 12px; }
+.tval { min-width: 64px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.btn.wide { width: 100%; }
+.hide { display: none; }
+.hrvline { margin: 12px 0 0; }
+.dotc { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--teal); }
+.dotc.low { background: var(--orange); }
+.dotc.high { background: var(--green); }
