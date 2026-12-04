@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://intervals.icu; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://intervals.icu; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -45,10 +45,47 @@
 
   <dialog id="sheet" class="sheet"><div id="sheet-body"></div></dialog>
 
+  <dialog id="wizard" class="sheet">
+    <form id="wizard-form">
+      <div class="grab"></div>
+      <h2>Your plan</h2>
+      <p class="muted small" id="wizard-hint">A few answers and the coach builds a plan from your own training data.</p>
+      <div class="section-title">Goal</div>
+      <div class="group">
+        <label>Race distance<select name="distance"><option value="5k">5 km</option><option value="10k">10 km</option><option value="half">Half marathon</option><option value="marathon">Marathon</option></select></label>
+        <label>Race name<input name="raceName" placeholder="My race"></label>
+        <label>Race date<input name="race" type="date" required></label>
+        <label>Target time<input name="target" placeholder="1:45:00" required pattern="[0-9]{1,2}(:[0-9]{2}){1,2}"></label>
+      </div>
+      <p class="muted small" id="wizard-suggest"></p>
+      <div class="section-title">Time you have</div>
+      <p class="muted small">The most minutes you can train each day. The longest day gets the long run. Choose "Rest" for days off.</p>
+      <div class="group" id="wizard-days"></div>
+      <div class="section-title">Extras</div>
+      <div class="group">
+        <label>Bike sessions<select name="bike"><option value="no">No, running only</option><option value="yes">Yes, I also ride</option></select></label>
+        <label>Strength training<select name="strength"><option value="home">Yes, at home</option><option value="gym">Yes, in a gym</option><option value="off">No</option></select></label>
+        <label>Bike goal (W/kg)<input name="wkg" inputmode="decimal" placeholder="optional"></label>
+      </div>
+      <div class="section-title">Optional</div>
+      <div class="group">
+        <label>Weekly fixed easy run<select name="fixedDay"><option value="">None</option><option value="mon">Monday</option><option value="tue">Tuesday</option><option value="wed">Wednesday</option><option value="thu">Thursday</option><option value="fri">Friday</option><option value="sat">Saturday</option><option value="sun">Sunday</option></select></label>
+        <label>Its name<input name="fixedName" placeholder="Easy run with a friend"></label>
+        <label>Its minutes<input name="fixedMin" inputmode="numeric" placeholder="60"></label>
+        <label>A recent 5 km time<input name="recent5k" placeholder="only if you have no runs recorded"></label>
+      </div>
+      <p class="muted small">The plan is written to your Intervals.icu calendar and from there to your watch. It is replanned whenever you open the app. This is a training aid, not medical advice: pain or illness beat any plan.</p>
+      <div class="row">
+        <button type="button" class="btn ghost" id="wizard-cancel">Cancel</button>
+        <button type="submit" class="btn">Create my plan</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="settings">
     <form id="settings-form">
-      <h2>Settings</h2>
-      <p class="muted">Your key is stored only on this iPhone and is sent only to intervals.icu.</p>
+      <h2>Sign in</h2>
+      <p class="muted">Sign in with your free Intervals.icu account (it syncs with Garmin, Polar, Suunto, Coros, Wahoo and Zwift). In Intervals.icu open Settings, scroll to Developer Settings, and copy your athlete ID and API key. They are stored only on this phone and sent only to intervals.icu.</p>
       <div class="group">
         <label>Athlete ID<input name="athlete" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="i123456"></label>
         <label>API key<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="from intervals.icu settings"></label>
@@ -59,6 +96,10 @@
         <label>Race name<input name="raceName"></label>
         <label>Target time<input name="target" placeholder="2:59:00"></label>
         <label>FTP goal (W/kg)<input name="wkg" inputmode="decimal"></label>
+      </div>
+      <div class="row left">
+        <button type="button" class="btn ghost" id="plan-btn">Plan settings</button>
+        <button type="button" class="btn ghost" id="replan-btn">Replan now</button>
       </div>
       <div class="row">
         <button type="button" class="btn ghost" id="demo-btn">Demo</button>

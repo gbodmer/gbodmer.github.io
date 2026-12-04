@@ -1,0 +1,286 @@
+"""Periodised plan: phases toward the race, weekly template from your time.
+
+Philosophy for a time-crunched sub-3: ~80 % easy, two quality sessions and
+one long run per week. Running is the priority until race day; the bike
+keeps FTP alive (one sweet-spot session in base, easy rides in build) and
+becomes the main focus after the marathon (5 W/kg block).
+
+`[availability]` is a cap per weekday, not a target: quality sessions use up
+to the cap, easy runs stay short. `[fixed.<day>]` sessions (e.g. the Tuesday
+Z1 run with a friend) are planned around and never changed.
+"""
+from __future__ import annotations
+
+import datetime as dt
+
+from .athlete import Paces
+from .workouts import Session, render
+
+DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def phase_for(day: dt.date, race: dt.date) -> tuple[str, int]:
+    monday = day - dt.timedelta(days=day.weekday())
+    weeks_out = (race - monday).days // 7
+    if day > race:
+        return "post", weeks_out
+    if weeks_out > 15:
+        return "base", weeks_out
+    if weeks_out > 5:
+        return "build", weeks_out
+    if weeks_out > 1:
+        return "peak", weeks_out
+    return "taper", weeks_out
+
+
+def _roles(avail: dict[str, int], rest_days=(), fixed_days=()) -> dict[int, str]:
+    """Assign long / q1 / q2 / easy / fixed / rest to weekdays (0 = Monday)."""
+    mins = {i: int(avail.get(d, 0)) for i, d in enumerate(DAYS)}
+    roles = {i: "rest" for i in range(7)}
+    for i in fixed_days:
+        roles[i] = "fixed"
+    open_days = [i for i, m in mins.items()
+                 if m > 0 and i not in fixed_days and DAYS[i] not in rest_days]
+    if not open_days:
+        return roles
+    long_day = max(open_days, key=lambda i: (mins[i], i >= 5))
+    roles[long_day] = "long"
+
+    def gap(a, b):
+        d = abs(a - b) % 7
+        return min(d, 7 - d)
+
+    candidates = sorted((i for i in open_days if i != long_day and mins[i] >= 45),
+                        key=lambda i: (-gap(i, long_day), -mins[i]))
+    picked: list[int] = []
+    for i in candidates:
+        if gap(i, long_day) >= 2 and all(gap(i, j) >= 2 for j in picked):
+            picked.append(i)
+        if len(picked) == 2:
+            break
+    for name, i in zip(["q1", "q2"], sorted(picked)):
+        roles[i] = name
+    for i in open_days:
+        if roles[i] == "rest":
+            roles[i] = "easy"
+    return roles
+
+
+def planned_session(day: dt.date, cfg: dict, paces: Paces) -> Session:
+    monday = day - dt.timedelta(days=day.weekday())
+    return plan_week(monday, cfg, paces)[day.weekday()]
+
+
+def plan_week(monday: dt.date, cfg: dict, paces: Paces) -> list[Session]:
+    """One calendar week. With recent training data (cfg['_recent']) the
+    running volume is ramped up safely: the long run grows ~15 %/week, total
+    run minutes ~20 %/week, and easy runs above that budget become easy rides."""
+    out = [_template(monday + dt.timedelta(days=i), cfg, paces) for i in range(7)]
+    race = dt.date.fromisoformat(cfg["goal"]["race_date"])
+    phase, weeks_out = phase_for(monday, race)
+    out = _ramp(out, monday, cfg, paces, phase)
+    _add_strength(out, cfg, paces, phase, weeks_out, race)
+    return out
+
+
+def _add_strength(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int, race: dt.date) -> None:
+    """Two short heavy sessions a week while building, one to maintain later,
+    none in race week. Placed on easier days, ideally the day after a hard
+    session and never right before one (see SCIENCE.md)."""
+    scfg = cfg.get("strength", {})
+    if not scfg.get("enabled", False):
+        return
+    mins = int(scfg.get("minutes", 25))
+    equipment = scfg.get("equipment", "gym")
+    recovery_week = phase in ("base", "build") and weeks_out % 4 == 3
+    if phase == "base" or (phase == "build" and weeks_out > 10):
+        n = 2
+    elif phase in ("build", "peak") or (phase == "taper" and weeks_out == 1):
+        n = 1
+    elif phase == "post":
+        n = 2 if (out[0].date - race).days >= 14 else 0
+    else:
+        n = 0
+    if recovery_week:
+        n = min(n, 1)
+    if n == 0:
+        return
+    rest_days = set(cfg.get("plan", {}).get("rest_days", []))
+    cands = []
+    for i, s in enumerate(out):
+        cap = int(cfg["availability"].get(DAYS[i], 0))
+        if s.hard or s.fixed or s.kind in ("race", "rest", "long", "long_mp") or DAYS[i] in rest_days:
+            continue
+        if 0 <= (race - s.date).days < 10:      # nothing heavy in the last 10 days
+            continue
+        if cap - min(s.minutes, 30) < mins:     # even a shortened easy session leaves no room
+            continue
+        nxt, prev = out[(i + 1) % 7], out[i - 1]
+        cands.append((2 * (not nxt.hard) + prev.hard, -i, i, cap))
+    picked: list[int] = []
+    for _, _, i, cap in sorted(cands, reverse=True):
+        if all(abs(i - j) >= 2 for j in picked):
+            picked.append(i)
+            s = out[i]
+            if s.minutes + mins > cap:          # keep the day inside your time limit
+                short = Session(s.date, s.kind, cap - mins, mp_minutes=s.mp_minutes)
+                out[i] = s = render(short, paces, phase)
+            kind = "strength_m" if n == 1 and phase != "base" else ("strength_a" if len(picked) == 1 else "strength_b")
+            s.extra = render(Session(s.date, kind, mins, equipment=equipment), paces, phase)
+        if len(picked) == n:
+            break
+
+
+def _ramp(out: list[Session], monday: dt.date, cfg: dict, paces: Paces, phase: str) -> list[Session]:
+    rec = cfg.get("_recent")
+    if not rec or phase in ("taper", "post"):
+        return out
+    k = max(0, (monday - rec["week_start"]).days // 7)
+    long_allowed = rec["long_min"] * 1.15 ** k
+    budget = rec["run_budget"] * 1.2 ** k
+    for i, s in enumerate(out):
+        if s.kind in ("long", "long_mp") and s.minutes > long_allowed:
+            m = int(round(long_allowed / 5) * 5)
+            kind = s.kind if m >= 100 else "long"
+            new = Session(s.date, kind, m, mp_minutes=min(s.mp_minutes, m // 4))
+            new.notes.append("Long run is building up step by step from your recent runs.")
+            out[i] = render(new, paces, phase)
+    excess = sum(s.minutes for s in out if s.sport == "Run" and s.kind not in ("rest", "race")) - budget
+    for i in reversed(range(7)):
+        s = out[i]
+        if excess <= 15:
+            break
+        if s.kind in ("easy", "easy_strides", "recovery") and not s.fixed:
+            cap = int(cfg["availability"].get(DAYS[i], 0))
+            if cfg.get("sports", {}).get("bike", True):
+                new = Session(s.date, "ride_z2", min(cap, max(s.minutes, 45)))
+                new.notes.append("Bike instead of run this week while your running volume builds up.")
+            else:
+                new = Session(s.date, "rest", 0)
+            out[i] = render(new, paces, phase)
+            excess -= s.minutes
+    return out
+
+
+def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
+    race = dt.date.fromisoformat(cfg["goal"]["race_date"])
+    avail = cfg["availability"]
+    pcfg = cfg.get("plan", {})
+    dist = cfg["goal"].get("distance", "marathon")
+    bike = cfg.get("sports", {}).get("bike", True)
+    tests = pcfg.get("fitness_tests", True)
+    long_race = dist in ("marathon", "half")
+    fixed_cfg = {k: v for k, v in cfg.get("fixed", {}).items() if k in DAYS}
+    wd = day.weekday()
+    phase, weeks_out = phase_for(day, race)
+    roles = _roles(avail, set(pcfg.get("rest_days", [])), {DAYS.index(k) for k in fixed_cfg})
+    role = roles[wd]
+    cap = int(avail.get(DAYS[wd], 0))
+    days_to_race = (race - day).days
+    recovery_week = phase in ("base", "build") and weeks_out % 4 == 3
+
+    def rest() -> Session:
+        return render(Session(day, "rest", 0), paces, phase)
+
+    if day == race:
+        from .athlete import parse_time
+        return render(Session(day, "race", round(parse_time(cfg["goal"]["target_time"]) / 60)), paces, phase)
+    # Last two days: short shake-out with strides, then a full rest day.
+    if 0 < days_to_race <= 2:
+        if days_to_race == 2 and cap > 0:
+            return render(Session(day, "easy_strides", min(cap, 25)), paces, phase)
+        return rest()
+
+    if role == "fixed":
+        f = fixed_cfg[DAYS[wd]]
+        minutes = int(f.get("minutes", 60))
+        if cap:
+            minutes = min(minutes, cap)
+        s = Session(day, f.get("kind", "social"), minutes, fixed=True)
+        if phase == "post" and (day - race).days < 7:
+            s.minutes = min(s.minutes, 30)
+            s.notes.append("First week after the race: optional. Walk or skip it if your legs are sore.")
+        s = render(s, paces, phase)
+        if f.get("name"):
+            s.name = f["name"]
+        return s
+    if role == "rest" or cap == 0:
+        return rest()
+    if phase == "post" and (day - race).days <= (3 if long_race else 1):  # first days after the race: just rest
+        return rest()
+
+    # Target length by role, never above the weekday cap.
+    if role == "long":
+        minutes = min(cap, {"marathon": 165, "half": 125, "10k": 100, "5k": 90}[dist])
+    elif role in ("q1", "q2"):
+        minutes = min(cap, int(pcfg.get("quality_minutes", 75)))
+    else:
+        minutes = min(cap, int(pcfg.get("easy_minutes", 50)))
+    scale = 1.0
+    if recovery_week:
+        scale = 0.75
+    if phase == "taper":
+        # 2-week taper: volume down ~30 % then ~55 %, intensity and frequency kept (Bosquet 2007)
+        scale = 0.7 if weeks_out == 1 else 0.45
+    minutes = int(minutes * scale)
+
+    kind, mp_minutes = "easy", 0
+    if phase == "post":
+        if bike:  # after the race the bike block starts
+            kind = {"q1": "ride_3015" if weeks_out % 2 else "ride_vo2", "q2": "ride_sweetspot", "long": "ride_z2", "easy": "easy"}[role]
+        else:
+            kind = {"q1": "threshold", "q2": "easy_strides", "long": "long", "easy": "easy"}[role]
+            minutes = min(minutes, 90)
+        if (day - race).days < (14 if long_race else 7):  # recover from the race first
+            kind = "ride_recovery" if (bike and role != "easy") else "recovery"
+            minutes = min(minutes, 45)
+    elif role == "long":
+        if phase == "base" or not long_race:
+            kind = "long"
+        else:
+            # race-pace block grows from 20' (15 weeks out) to ~60' (2 weeks out); shorter for a half
+            mp_minutes = int(max(20, min(60 if dist == "marathon" else 35, 20 + (15 - weeks_out) * 3)))
+            kind = "long_mp" if not recovery_week else "long"
+            if phase == "taper":
+                mp_minutes = 20
+    elif role == "q1":
+        # High intensity every week: VO2max and threshold alternate.
+        if phase == "base":
+            kind = "vo2" if weeks_out % 2 == 0 else "threshold"
+        elif phase == "build":
+            kind = "vo2" if weeks_out % 4 == 1 else "threshold"
+        elif phase == "peak":
+            kind = "vo2" if weeks_out % 2 == 0 else "threshold"
+        else:
+            kind = "threshold"
+        if recovery_week or (phase == "taper" and weeks_out == 0):
+            kind = "easy_strides"
+    elif role == "q2":
+        specific = "mp_run" if long_race else "race_reps"
+        if phase == "base":
+            vo2_week = weeks_out % 2 == 0      # the run (q1) does VO2max this week
+            if bike:
+                # bike VO2max alternates classic 4-min efforts with 30/15 short intervals (Rønnestad)
+                kind = "ride_sweetspot" if vo2_week else ("ride_3015" if weeks_out % 4 == 1 else "ride_vo2")
+            else:
+                kind = "threshold" if vo2_week else "vo2"
+        else:
+            kind = specific
+        if kind == "mp_run":
+            # midweek race-pace block grows from 25' to 45' (30' for a half)
+            mp_minutes = int(max(25, min(45 if dist == "marathon" else 30, 25 + (15 - weeks_out) * 2)))
+        if recovery_week:
+            # easier week: a short all-out test keeps the estimates (and paces) honest
+            if tests:
+                kind = "ride_test" if (phase == "base" and bike) else "test_5k"
+            else:
+                kind = "ride_z2" if (phase == "base" and bike) else "easy_strides"
+    else:  # easy days: one easy ride per week in build for low-impact volume
+        easy_days = [i for i, r in roles.items() if r == "easy"]
+        kind = "easy_strides" if wd == min(easy_days) and len(easy_days) > 1 and phase != "taper" else "easy"
+        if bike and phase in ("build", "peak") and wd == max(easy_days):
+            kind = "ride_z2"
+            minutes = int(min(cap, 60) * scale)
+
+    s = Session(day, kind, max(minutes, 20), mp_minutes=mp_minutes)
+    return render(s, paces, phase)

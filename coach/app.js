@@ -86,6 +86,11 @@ async function get(path, params = {}) {
   if (!r.ok) throw new Error(`intervals.icu answered ${r.status}`);
   return r.json();
 }
+async function send(method, path, body) {
+  const r = await fetch(API + path, { method, headers: { Authorization: "Basic " + btoa("API_KEY:" + cfg.key), "Content-Type": "application/json" }, body: body == null ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`intervals.icu answered ${r.status} while saving`);
+  return r.status === 204 ? null : r.json().catch(() => null);
+}
 const A = () => `/athlete/${encodeURIComponent(cfg.athlete)}`;
 const ACT_FIELDS = "id,start_date_local,type,name,moving_time,distance,icu_training_load,total_elevation_gain,average_heartrate,max_heartrate,icu_weighted_avg_watts,icu_average_watts,icu_intensity,calories,average_cadence,decoupling,icu_hr_zone_times,interval_summary";
 
@@ -109,6 +114,28 @@ const LOADERS = {
     ]);
     const slim = (c, x) => ({ id: c.id, [x]: c[x], values: c.values });
     return { power: (power.list || []).map((c) => slim(c, "secs")), pace: (pace.list || []).map((c) => slim(c, "distance")), at: Date.now() };
+  },
+  // what the coach wrote on earlier days: the history behind the progress charts
+  async progress() {
+    const ev = await get(A() + "/events", { oldest: iso(addDays(today, -180)), newest: iso(today), category: "NOTE" });
+    const pts = [];
+    for (const e of ev) {
+      if (!/^coach/i.test(e.name || "")) continue;
+      try { const d = JSON.parse((e.description || "").split("[data]")[1]); if (d.est && d.est.vdot_now) pts.push({ date: e.start_date_local.slice(0, 10), vdot: d.est.vdot_now, ftp: d.est.ftp, thr: d.est.thr_pace, race: d.est.pred?.[d.goal?.distance || "marathon"]?.now }); } catch {}
+    }
+    return { pts: pts.sort((a, b) => a.date.localeCompare(b.date)), at: Date.now() };
+  },
+  // everything the in-phone coach needs to plan
+  async engine() {
+    const q = (path, params) => get(A() + path, params).catch(() => ({ list: [] }));
+    const [athlete, wellness, power, pace, hr_run, hr_ride] = await Promise.all([
+      get(A()).catch(() => ({})), get(A() + "/wellness", { oldest: iso(addDays(today, -210)), newest: iso(today) }),
+      q("/power-curves", { curves: "42d,90d,1y", type: "Ride" }), q("/pace-curves", { curves: "90d,1y", type: "Run" }),
+      q("/hr-curves", { curves: "90d,1y", type: "Run" }), q("/hr-curves", { curves: "90d,1y", type: "Ride" })]);
+    const keep = (r, keys) => ({ list: (r.list || []).map((c) => Object.fromEntries(keys.filter((k) => k in c).map((k) => [k, c[k]]))), activities: r.activities });
+    return { athlete: { sportSettings: athlete.sportSettings, icu_weight: athlete.icu_weight }, wellness,
+      power: keep(power, ["id", "secs", "values", "activity_id", "vo2max_5m"]), pace: keep(pace, ["id", "distance", "values"]),
+      hr_run: keep(hr_run, ["id", "secs", "values"]), hr_ride: keep(hr_ride, ["id", "secs", "values"]), at: Date.now() };
   },
 };
 const D = {};
@@ -173,6 +200,8 @@ function demo() {
     mk(1, "Run", "Z1 run with Eirik", 60, "- 60m 54-75% Pace\n\nTalking pace only. If you can't chat in full sentences, slow down."),
     mk(2, "Ride", "Sweet spot 3x12'", 75, "Warmup\n- 10m 52-66%\n\nMain set 3x\n- 12m 83-89%\n- 4m 52%\n\nCooldown\n- 17m 52%"),
     mk(3, "Run", "Easy 50' + strides", 50, "- 43m 74-81% Pace\n\nStrides 6x\n- 20s 110-116% Pace\n- 50s 64-70% Pace"),
+    { category: "WORKOUT", start_date_local: iso(addDays(today, 3)) + "T00:00:00", type: "WeightTraining", name: "Strength A: heavy legs 25'", moving_time: 1500, external_id: "garmin-coach-" + iso(addDays(today, 3)) + "-s",
+      description: "Warm-up: 5 min easy, then 2 light sets of squats\nSquat or leg press: 3 x 5 heavy\nRomanian deadlift: 3 x 6\nStanding calf raise: 3 x 8 heavy, lower slowly\nPlank: 3 x 40 s\n\nRest 2 min between heavy sets. Pick a load that leaves 2-3 good reps in the tank; add weight when it feels easy." },
     mk(5, "Run", "Long run 85'", 85, "- 85m 74-81% Pace\n\nLong run is building up step by step from your recent runs."),
     mk(6, "Ride", "Endurance ride 50'", 50, "- 50m 57-68%"),
     { category: "WORKOUT", start_date_local: iso(addDays(today, 5)) + "T00:00:00", type: "Run", name: "Long Run (old plan)", description: "22km easy." },
@@ -186,6 +215,7 @@ function demo() {
   demoCache = {
     core: { athlete: { icu_weight: 70.8, sportSettings: [{ types: ["Run"], threshold_pace: 1000 / 255, lthr: 181, max_hr: 196 }, { types: ["Ride"], ftp: 304, lthr: 176 }] }, wellness, events, at: Date.now() },
     acts: { list, at: Date.now() },
+    progress: { at: Date.now(), pts: Array.from({ length: 30 }, (_, i) => ({ date: iso(addDays(today, -87 + i * 3)), vdot: +(46.9 + i * 0.06 + Math.sin(i) * 0.08).toFixed(1), ftp: Math.round(279 + i * 0.31), thr: Math.round(268 - i * 0.31), race: Math.round(12090 - i * 12.6) })) },
     curves: { power: [{ id: "42d", secs: secs.slice(0, 12), values: pw(0.86).slice(0, 12) }, { id: "1y", secs, values: pw(1) }],
       pace: [{ id: "90d", distance: dist.slice(0, 6), values: pc(4.0, 10000) }, { id: "1y", distance: dist, values: pc(4.4, 50000) }], at: Date.now() },
   };
@@ -244,7 +274,9 @@ const RACE_KM = { "5k": 5, "10k": 10, half: 21.0975, marathon: 42.195 };
 function splitWorkouts(events) {
   const all = events.filter((e) => e.category === "WORKOUT");
   const mine = all.filter((e) => (e.external_id || "").startsWith("garmin-coach-"));
-  return mine.length ? { wk: mine, other: all.filter((e) => !mine.includes(e)) } : { wk: all, other: [] };
+  const isS = (e) => /-s$/.test(e.external_id || "") || /weight/i.test(e.type || "");
+  return mine.length ? { wk: mine.filter((e) => !isS(e)), strength: mine.filter(isS), other: all.filter((e) => !mine.includes(e)) }
+    : { wk: all.filter((e) => !isS(e)), strength: all.filter(isS), other: [] };
 }
 const lastVal = (w, k) => { for (let i = w.length - 1; i >= 0; i--) if (w[i][k] != null) return { v: w[i][k], age: Math.round((today - pDate(w[i].id)) / 86400000) }; return null; };
 
@@ -359,6 +391,14 @@ function workoutCard(e, a, why, date) {
     notes.length ? h("p", { class: "muted small" }, notes.join(" ")) : null,
     why && why.length ? h("ul", { class: "why" }, why.map((x) => h("li", {}, x.replace(/^- /, "")))) : null);
 }
+function strengthCard(e) {
+  const lines = (e.description || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const moves = lines.filter((x) => x.includes(":")), notes = lines.filter((x) => !x.includes(":"));
+  return card(h("div", { class: "card-head" }, h("span", { style: "width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--indigo)" }, icon("bolt", "#fff")), "Strength", h("span", { class: "right" }, fmtDur((e.moving_time || 0) / 60))),
+    h("div", { class: "workout-title" }, e.name),
+    h("ul", { class: "moves" }, moves.map((m) => { const i = m.indexOf(":"); return h("li", {}, h("b", {}, m.slice(0, i)), h("span", {}, m.slice(i + 1).trim())); })),
+    notes.length ? h("p", { class: "muted small", style: "margin:10px 0 0" }, notes.join(" ")) : null);
+}
 function actItem(x) {
   const sp = sportOf(x.type), d = pDate(x.start_date_local), km = (x.distance || 0) / 1000;
   return h("button", { class: "item", onclick: () => openActivity(x) },
@@ -402,20 +442,32 @@ async function renderToday(root) {
   const more = WELL.map((m) => ({ m, l: lastVal(a.w, m.k) })).filter((x) => x.l && x.l.age <= 14);
   if (more.length) out.push(h("div", { class: "tiles", style: "margin-bottom:12px" }, more.slice(0, 9).map(({ m, l }) => tile(m.n, num(l.v, m.d || 0), m.u, ago(l.age)))));
 
-  const { wk, other } = splitWorkouts(core.events);
-  const todayW = wk.find((e) => e.start_date_local.slice(0, 10) === iso(today));
+  const { wk, strength, other } = splitWorkouts(core.events);
+  const on = (list, d) => list.find((e) => e.start_date_local.slice(0, 10) === iso(d));
+  const todayW = on(wk, today), todayS = on(strength, today), profile = loadProfile();
+  if (!a.note && !profile && !cfg.demo) {
+    root.replaceChildren(card(h("div", { class: "cta" }, h("img", { class: "logo", src: "icon-192.png", alt: "" }), h("h2", {}, "Let's build your plan"),
+      h("p", { class: "muted" }, "You're signed in. Tell the coach your goal and how much time you have. It reads your training history, estimates your fitness and writes a plan to your watch."),
+      h("button", { class: "btn", onclick: () => openWizard() }, "Create my plan"))));
+    return core.at;
+  }
   const why = a.note && a.note.date === iso(today) ? a.note.why : null;
   out.push(title("Today's session"), workoutCard(todayW, a, why));
-  if (!why) out.push(h("div", { class: "banner" }, "The coach hasn't written today's plan yet. It runs every morning at about 05:15 and 07:15."));
+  if (todayS) out.push(strengthCard(todayS));
+  if (planState.busy) out.push(h("div", { class: "banner busy-line" }, planState.busy));
+  else if (planState.error) out.push(h("div", { class: "banner" }, h("b", {}, "Couldn't update the plan. "), planState.error, " ", h("button", { class: "btn ghost", style: "margin-top:8px", onclick: () => ensurePlan(true) }, "Try again")));
+  else if (planState.warn) out.push(h("div", { class: "banner" }, planState.warn));
+  if (!planState.busy && !planState.error && !why && !profile) out.push(h("div", { class: "banner" }, "The coach hasn't written today's plan yet. The automatic run can be late; open Settings → Plan settings to let the app plan for you instead."));
+  if (!why && profile && !cfg.demo && !planState.busy && !planState.error) ensurePlan(false);
 
   out.push(title("Next 7 days", "tap a day"));
   const week = h("div", { class: "week" }), detail = h("div", { style: "margin-top:12px" });
   for (let i = 0; i < 7; i++) {
-    const d = addDays(today, i), e = wk.find((x) => x.start_date_local.slice(0, 10) === iso(d)), type = e ? sportOf(e.type) : "rest";
-    const btn = h("button", { class: "day" + (i === 0 ? " sel" : ""), onclick: () => { week.querySelectorAll(".day").forEach((x) => x.classList.remove("sel")); btn.classList.add("sel"); detail.replaceChildren(i === 0 ? "" : workoutCard(e, a, null, d)); } },
+    const d = addDays(today, i), e = on(wk, d), sx = on(strength, d), type = e ? sportOf(e.type) : "rest";
+    const btn = h("button", { class: "day" + (i === 0 ? " sel" : ""), onclick: () => { week.querySelectorAll(".day").forEach((x) => x.classList.remove("sel")); btn.classList.add("sel"); detail.replaceChildren(...(i === 0 ? [] : [workoutCard(e, a, null, d), sx ? strengthCard(sx) : null].filter(Boolean))); } },
       h("div", { class: "dn" }, i === 0 ? "Today" : WD[d.getDay()]), h("div", { class: "dd" }, d.getDate()),
       h("div", { class: "dot", style: `background:${e ? kindColor(e.name) : "var(--fill)"}` }, icon(type, e ? "#fff" : "var(--muted)")),
-      h("div", { class: "dm" }, e ? fmtDur((e.moving_time || 0) / 60).replace(" min", "′") : "Rest"));
+      h("div", { class: "dm" }, e ? fmtDur((e.moving_time || 0) / 60).replace(" min", "′") : "Rest"), h("div", { class: "plus" }, sx ? "+ gym" : ""));
     week.append(btn);
   }
   out.push(week, detail, h("p", { class: "muted small center" }, "Replanned every morning from your recovery and what you actually did"));
@@ -460,6 +512,21 @@ function weekly(list, nWeeks = 12) {
     const sp = sportOf(x.type); weeks[idx].h[sp] += (x.moving_time || 0) / 3600; weeks[idx].km[sp] += (x.distance || 0) / 1000; weeks[idx].load += x.icu_training_load || 0;
   }
   return weeks;
+}
+function progressCards(list) {
+  const m0 = mondayOf(today), n = 12, longest = Array(n).fill(0), count = Array(n).fill(0);
+  for (const x of list) {
+    const idx = n - 1 - Math.round((m0 - mondayOf(pDate(x.start_date_local))) / (7 * 86400000));
+    if (idx < 0 || idx >= n) continue;
+    count[idx]++;
+    if (sportOf(x.type) === "run") longest[idx] = Math.max(longest[idx], (x.moving_time || 0) / 60);
+  }
+  let streak = 0; for (let i = n - 2; i >= 0 && count[i] >= 3; i--) streak++;
+  if (count[n - 1] >= 3) streak++;
+  const lab = longest.map(() => ""), best = Math.max(...longest);
+  return h("div", { class: "grid2", style: "margin-bottom:12px" },
+    card(head("run", "var(--purple)", "Long run"), h("div", { class: "big" }, num(longest[n - 1] || longest[n - 2]), h("small", {}, " min")), h("div", { class: "muted small" }, `longest in 12 weeks: ${num(best)} min`), stackPlot(lab, [{ values: longest, color: "var(--purple)" }], { unit: "min", mini: true })),
+    card(head("flag", "var(--green)", "Consistency"), h("div", { class: "big" }, streak, h("small", {}, streak === 1 ? " week" : " weeks")), h("div", { class: "muted small" }, "in a row with 3+ sessions"), stackPlot(lab, [{ values: count, color: "var(--green)" }], { unit: "", mini: true })));
 }
 function intensityCard(list) {
   const since = addDays(today, -28), z = [0, 0, 0];
@@ -511,7 +578,7 @@ async function renderTrends(root) {
         card(head("run", SPORT_COLOR.run, "Run km"), h("div", { class: "big" }, num(cur.km.run), h("small", {}, " km")), h("div", { class: "muted small" }, `avg ${num(avg((w) => w.km.run))} km`), stackPlot(none, [{ values: wks.map((w) => w.km.run), color: SPORT_COLOR.run }], { unit: "km", mini: true })),
         card(head("ride", SPORT_COLOR.ride, "Ride km"), h("div", { class: "big" }, num(cur.km.ride), h("small", {}, " km")), h("div", { class: "muted small" }, `avg ${num(avg((w) => w.km.ride))} km`), stackPlot(none, [{ values: wks.map((w) => w.km.ride), color: SPORT_COLOR.ride }], { unit: "km", mini: true }))),
       card(head("bolt", "var(--pink)", "Training load per week", `this week ${num(cur.load)}`), stackPlot(labels, [{ values: wks.map((w) => w.load), color: "var(--pink)" }], {})),
-      intensityCard(acts.list));
+      intensityCard(acts.list), progressCards(acts.list));
   }).catch((e) => volume.replaceChildren(card(h("p", { class: "error" }, e.message))));
   return core.at;
 }
@@ -520,7 +587,23 @@ async function renderTrends(root) {
 async function renderPerf(root) {
   const core = await need("core"), a = analyse(core), e = a.est, out = [];
   const G = goalOf(a), goalW = G.wkg || 5, has = !!(e && e.vdot_now), km = RACE_KM[G.distance] || 42.195, rk = G.distance in (e.pred || {}) ? G.distance : "marathon";
-  if (!has) out.push(h("div", { class: "banner" }, "Your estimates appear here after the coach's next morning run."));
+  const progBox = h("div", {});
+  out.push(progBox);
+  need("progress").then((pg) => {
+    const pts = pg.pts; if (pts.length < 2) { if (has) progBox.replaceChildren(title("Your progress"), card(h("p", { class: "muted", style: "margin:0" }, "Progress charts start once the coach has a few days of history. Every day adds a point."))); return; }
+    const first = pts[0], last = pts[pts.length - 1], since = pDate(first.date).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const box = (name, key, fmt, unit, better, color) => {
+      const vals = pts.map((x) => x[key]).filter((v) => v != null); if (vals.length < 2) return null;
+      const d = vals[vals.length - 1] - vals[0], good = better === "up" ? d > 0 : d < 0, flat = Math.abs(d) < (key === "vdot" ? 0.05 : 0.5);
+      return h("div", { class: "tile" }, h("div", { class: "k" }, name), h("div", { class: "v" }, fmt(vals[vals.length - 1]), unit ? h("small", {}, " " + unit) : null),
+        h("div", { class: "d " + (flat ? "" : good ? "delta-up" : "delta-down") }, flat ? "no change yet" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}${unit ? " " + unit : ""} since ${since}`),
+        lineChart([{ values: pts.map((x) => x[key] ?? null), color, area: true }], { h: 46, w: 160 }));
+    };
+    progBox.replaceChildren(title("Your progress", `since ${since}`), h("div", { class: "tiles two", style: "margin-bottom:12px" },
+      box("VO2max · running", "vdot", (v) => num(v, 1), "", "up", "var(--green)"), box("FTP", "ftp", (v) => num(v), "W", "up", "var(--orange)"),
+      box("Threshold pace", "thr", (v) => fmtPace(v), "/km", "down", "var(--teal)"), box(`Predicted ${G.distance === "half" ? "half" : G.distance}`, "race", (v) => fmtClock(v), "", "down", "var(--pink)")));
+  }).catch(() => {});
+  if (!has) out.push(h("div", { class: "banner" }, "Your estimates appear here after the coach has planned once."));
   else {
     const p = e.pred, tgt = parseTime(G.target);
     out.push(title("Your numbers", "from your best efforts"), h("div", { class: "tiles two", style: "margin-bottom:12px" },
@@ -569,6 +652,8 @@ async function renderPerf(root) {
       l ? card(head("heart", "var(--red)", "Heart rate · run"), h("table", { class: "table" },
         trow("Z1 Recovery", `< ${num(l * 0.85)} bpm`), trow("Z2 Aerobic", `${num(l * 0.85)}–${num(l * 0.89)} bpm`), trow("Z3 Tempo", `${num(l * 0.9)}–${num(l * 0.94)} bpm`), trow("Z4 Threshold", `${num(l * 0.95)}–${num(l * 0.99)} bpm`), trow("Z5 Above", `> ${num(l)} bpm`))) : null);
     const d = a.note.data;
+    out.push(title("Why the plan looks like this"), card(h("p", { class: "muted small", style: "margin:0 0 4px" }, "Each rule follows published research: heavy strength work improves running economy, a 2-week taper with about half the volume works best, mostly-easy training with some hard sessions beats lots of medium effort, and 30/15 intervals raise cycling VO2max."),
+      h("div", { class: "links" }, [["Strength training and running economy (2022 meta-analysis)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9653533/"], ["Strength training for cyclists (2025 review)", "https://link.springer.com/article/10.1007/s00421-025-05883-2"], ["Keep strength and endurance sessions apart (2021)", "https://link.springer.com/article/10.1007/s40279-021-01426-9"], ["Polarized training and VO2peak (2024 meta-analysis)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC11329428/"], ["The 2-week taper (2007 meta-analysis)", "https://pubmed.ncbi.nlm.nih.gov/17762369/"]].map(([t, u]) => h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, t + " ›")))));
     out.push(title("How the coach decides"), card(h("p", { style: "margin:0 0 6px" }, h("b", {}, `In charge today: ${d.model || "rules"}`)),
       h("p", { class: "muted small", style: "margin:0" }, a.note.why[0] || ""),
       d.ramp && d.ramp.run_budget ? h("p", { class: "muted small", style: "margin:8px 0 0" }, `Run build-up: your last 4 weeks were ${(d.ramp.weeks || []).slice().reverse().join(" · ")} run minutes. This week: up to ${num(d.ramp.run_budget)} run minutes and a long run of up to ${num(d.ramp.long_min)} min. Extra easy runs become rides.`) : null));
@@ -678,13 +763,116 @@ async function openActivity(x) {
 }
 $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") e.target.close(); });
 
+// ---------- your plan: profile, wizard, in-phone coach ----------
+const DAYKEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], DAYNAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function loadProfile() { try { const p = JSON.parse(localStorage.getItem("coach.profile." + cfg.athlete) || "null"); return p && p.goal ? p : null; } catch { return null; } }
+function saveProfile(p) { try { localStorage.setItem("coach.profile." + cfg.athlete, JSON.stringify(p)); } catch {} }
+const planState = { busy: "", error: "", ran: false };
+const engine = (() => {
+  let w = null, seq = 0; const pending = {};
+  return { run(payload) {
+    if (!w) { w = new Worker("worker.js"); w.onmessage = (e) => { const p = pending[e.data.id]; if (!p) return; delete pending[e.data.id]; e.data.error ? p.reject(new Error(e.data.error)) : p.resolve(e.data.result); };
+      w.onerror = (e) => { Object.keys(pending).forEach((k) => { pending[k].reject(new Error(e.message || "The coach could not start")); delete pending[k]; }); w = null; }; }
+    return new Promise((resolve, reject) => { const id = ++seq; pending[id] = { resolve, reject }; w.postMessage({ id, payload: JSON.stringify(payload) }); });
+  } };
+})();
+function cfgFromProfile(p, weight, ftp) {
+  const avail = p.availability, open = DAYKEYS.filter((d) => avail[d] > 0);
+  const longDay = open.reduce((b, d) => (avail[d] > avail[b] || (avail[d] === avail[b] && (d === "sat" || d === "sun")) ? d : b), open[0]);
+  const weekdayMax = Math.max(...open.filter((d) => d !== longDay).map((d) => avail[d]), 30);
+  let rest = [];
+  if (open.length === 7) { const before = DAYKEYS[(DAYKEYS.indexOf(longDay) + 6) % 7]; rest = [p.fixed && p.fixed.day === before ? DAYKEYS[(DAYKEYS.indexOf(longDay) + 2) % 7] : before]; }
+  const c = { intervals: { athlete_id: cfg.athlete }, athlete: { weight_kg: weight || 70, ftp_w: ftp || 200 },
+    performances: p.recent5k ? { "5k": p.recent5k } : {},
+    goal: { distance: p.goal.distance, race_name: p.goal.name || "My race", race_date: p.goal.date, target_time: p.goal.target },
+    availability: avail, sports: { bike: !!p.bike }, strength: { enabled: p.strength !== "off", equipment: p.strength === "gym" ? "gym" : "home", minutes: 25 },
+    plan: { rest_days: rest, easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
+    model: { min_days: 60, readiness_floor: -1.0, history_days: 200, plan_days: 7 } };
+  if (p.goal.wkg) c.goal.ftp_wkg = p.goal.wkg;
+  if (p.fixed && p.fixed.day) c.fixed = { [p.fixed.day]: { kind: "social", name: p.fixed.name || "Easy run", minutes: p.fixed.minutes || 45 } };
+  return c;
+}
+async function ensurePlan(force) {
+  const profile = loadProfile();
+  if (!profile || cfg.demo || planState.busy || (planState.ran && !force)) return;
+  planState.ran = true; planState.error = ""; planState.busy = "The coach is reading your training and planning your week…"; renderTab(true);
+  try {
+    const [core, acts, eng] = await Promise.all([need("core"), need("acts"), LOADERS.engine()]);
+    const since = iso(addDays(today, -210)), ride = (eng.athlete.sportSettings || []).find((x) => (x.types || []).includes("Ride")) || {};
+    const payload = { today: iso(today), cfg: cfgFromProfile(profile, eng.athlete.icu_weight, ride.ftp),
+      data: { athlete: eng.athlete, wellness: eng.wellness, power: eng.power, pace: eng.pace, hr_run: eng.hr_run, hr_ride: eng.hr_ride,
+        activities: acts.list.filter((x) => x.start_date_local.slice(0, 10) >= since).map((x) => ({ start_date_local: x.start_date_local, type: x.type, moving_time: x.moving_time, icu_training_load: x.icu_training_load })) } };
+    const res = await engine.run(payload);
+    planState.busy = "Sending the plan to your calendar and watch…"; renderTab(true);
+    await send("POST", A() + "/events/bulk?upsert=true", [...res.events, res.note]);
+    const keep = new Set(res.events.map((e) => e.external_id));
+    const cur = await get(A() + "/events", { oldest: iso(today), newest: iso(addDays(today, 6)) });
+    for (const ev of cur) { const ext = ev.external_id || ""; if (ext.startsWith("garmin-coach-") && !ext.includes("note-") && !keep.has(ext)) await send("DELETE", `${A()}/events/${ev.id}`).catch(() => {}); }
+    D.core = await LOADERS.core(); cache.set("core", D.core); delete D.progress;
+    planState.busy = ""; planState.warn = (res.warnings || []).join(" ");
+  } catch (e) { planState.busy = ""; planState.error = e.message; }
+  renderTab(true);
+}
+function riegel(pace, distKey) {
+  const c = (pace || []).find((x) => x.id === "1y") || (pace || [])[0]; if (!c) return null;
+  let best = null;
+  for (const [d0] of [[5000], [10000], [21097.5]]) { const t = interp(c.distance, c.values, d0); if (t) { const est = t * Math.pow((RACE_KM[distKey] * 1000) / d0, 1.06); if (!best || est < best) best = est; } }
+  return best;
+}
+async function openWizard() {
+  const f = $("#wizard-form"), p = loadProfile(), a = D.core ? analyse(D.core) : null, g = a ? goalOf(a) : null;
+  const days = $("#wizard-days");
+  if (!days.children.length) DAYKEYS.forEach((d, i) => days.append(h("label", {}, DAYNAMES[i], h("select", { name: "day_" + d }, [0, 30, 45, 60, 75, 90, 120, 150, 180, 210].map((m) => h("option", { value: m }, m ? fmtDur(m) : "Rest"))))));
+  const def = p || { goal: { distance: g?.distance || "half", name: a?.note ? g.race : "", date: a?.note ? g.date : iso(addDays(today, 112)), target: a?.note ? g.target : "", wkg: a?.note ? g.wkg : "" },
+    availability: { mon: 45, tue: 60, wed: 45, thu: 60, fri: 0, sat: 90, sun: 60 }, bike: false, strength: "home", fixed: null, recent5k: "" };
+  f.elements.distance.value = def.goal.distance; f.elements.raceName.value = def.goal.name || ""; f.elements.race.value = def.goal.date; f.elements.target.value = def.goal.target || "";
+  f.elements.wkg.value = def.goal.wkg || ""; f.elements.bike.value = def.bike ? "yes" : "no"; f.elements.strength.value = def.strength || "home";
+  DAYKEYS.forEach((d) => { f.elements["day_" + d].value = def.availability[d] ?? 0; });
+  f.elements.fixedDay.value = def.fixed?.day || ""; f.elements.fixedName.value = def.fixed?.name || ""; f.elements.fixedMin.value = def.fixed?.minutes || ""; f.elements.recent5k.value = def.recent5k || "";
+  f.elements.race.min = iso(addDays(today, 7));
+  $("#wizard-hint").className = "muted small";
+  $("#wizard-hint").textContent = a?.note?.data?.source === "github" ? "Your plan is currently created by your automatic daily run, with its own settings. What you set here is only used when the app plans for you, for example when that run is late."
+    : "A few answers and the coach builds a plan from your own training data.";
+  const hint = async () => {
+    const box = $("#wizard-suggest"); box.textContent = "";
+    try { const cv = await need("curves"), t = riegel(cv.pace, f.elements.distance.value);
+      if (t) { box.textContent = `From your best runs this year, about ${fmtClock(t)} is realistic for this distance. Ambitious would be ${fmtClock(t * 0.97)}.`; if (!f.elements.target.value) f.elements.target.value = fmtClock(Math.round(t / 30) * 30).replace(/^(\d+:\d\d)$/, "0:$1"); }
+      else box.textContent = "No hard runs found in your history yet. Enter a time you think is realistic; the coach adjusts as it learns.";
+    } catch {}
+  };
+  f.elements.distance.onchange = () => { f.elements.target.value = ""; hint(); };
+  hint();
+  $("#wizard").showModal(); $("#wizard").scrollTop = 0;
+}
+// Self-check used by automated tests: runs the real in-phone coach on demo data, writes nothing.
+window.coachSelfTest = async () => {
+  const dm = demo(), prof = { goal: { distance: "half", name: "Test race", date: iso(addDays(today, 100)), target: "1:35:00" }, availability: { mon: 60, tue: 60, wed: 45, thu: 60, fri: 0, sat: 120, sun: 60 }, bike: true, strength: "home", fixed: { day: "tue", name: "Easy run with a friend", minutes: 45 } };
+  return engine.run({ today: iso(today), cfg: cfgFromProfile(prof, 70.8, 300), data: { athlete: dm.core.athlete, wellness: dm.core.wellness, pace: { list: dm.curves.pace }, power: { list: dm.curves.power },
+    activities: dm.acts.list.slice(-200).map((x) => ({ start_date_local: x.start_date_local, type: x.type, moving_time: x.moving_time, icu_training_load: x.icu_training_load })) } });
+};
+$("#wizard-cancel").addEventListener("click", () => $("#wizard").close());
+$("#wizard-form").addEventListener("submit", (ev) => {
+  ev.preventDefault(); const f = ev.target, v = (k) => f.elements[k].value.trim();
+  const availability = Object.fromEntries(DAYKEYS.map((d) => [d, +f.elements["day_" + d].value]));
+  if (DAYKEYS.filter((d) => availability[d] > 0).length < 3) { $("#wizard-hint").textContent = "Please give the coach at least 3 training days."; $("#wizard-hint").className = "error small"; $("#wizard").scrollTop = 0; return; }
+  let target = v("target");
+  // "1:45" for a half or marathon means hours:minutes; for 5k/10k "22:30" means minutes:seconds
+  if (/^\d+:\d\d$/.test(target) && (v("distance") === "half" || v("distance") === "marathon") && +target.split(":")[0] <= 6) target += ":00";
+  saveProfile({ goal: { distance: v("distance"), name: v("raceName"), date: v("race"), target, wkg: parseFloat(v("wkg")) || null }, availability,
+    bike: v("bike") === "yes", strength: v("strength"), fixed: v("fixedDay") ? { day: v("fixedDay"), name: v("fixedName"), minutes: Math.min(parseInt(v("fixedMin")) || 45, availability[v("fixedDay")] || 45) } : null, recent5k: v("recent5k") });
+  $("#wizard").close(); $("#wizard-hint").className = "muted small"; planState.ran = false; ensurePlan(true);
+});
+$("#wizard").addEventListener("click", (e) => { if (e.target.id === "wizard") e.target.close(); });
+$("#plan-btn").addEventListener("click", () => { $("#settings").close(); if (!cfg.athlete || !cfg.key) return openSettings(); openWizard(); });
+$("#replan-btn").addEventListener("click", () => { $("#settings").close(); if (loadProfile()) { planState.ran = false; ensurePlan(true); } else openWizard(); });
+
 // ---------- shell ----------
 let tab = "today", renderSeq = 0;
 const TABS = { today: ["Today", renderToday], trends: ["Trends", renderTrends], perf: ["Performance", renderPerf], history: ["History", renderHistory] };
 function renderEmpty(msg) {
   $("#content").replaceChildren(h("section", { class: "card empty" }, h("img", { class: "logo", src: "icon-192.png", alt: "" }), h("h2", {}, "Your coach"),
-    h("p", { class: msg ? "error" : "muted" }, msg || "Connect intervals.icu once. Your key stays on this iPhone."),
-    h("div", { class: "row", style: "justify-content:center" }, h("button", { class: "btn ghost", onclick: () => { cfg.demo = true; saveCfg(cfg); renderTab(); } }, "Try demo"), h("button", { class: "btn", onclick: openSettings }, "Connect"))));
+    h("p", { class: msg ? "error" : "muted" }, msg || "Sign in with your free Intervals.icu account and get a plan built from your own training data. Your key stays on this phone."),
+    h("div", { class: "row", style: "justify-content:center" }, h("button", { class: "btn ghost", onclick: () => { cfg.demo = true; saveCfg(cfg); renderTab(); } }, "Try demo"), h("button", { class: "btn", onclick: openSettings }, "Sign in"))));
 }
 async function renderTab(keepScroll) {
   const seq = ++renderSeq, root = $("#content"), y = window.scrollY;
