@@ -71,8 +71,11 @@ def to_event(s: Session, suffix: str = "") -> dict:
 def recent_running(activities: list[dict], today: dt.date) -> dict | None:
     """Run volume of the 4 completed weeks before this one -> safe ramp limits."""
     monday = today - dt.timedelta(days=today.weekday())
-    weeks, longest, seen = [0.0] * 4, 0.0, False
+    weeks, longest, seen, ride = [0.0] * 4, 0.0, False, 0.0
     for a in activities:
+        if "Ride" in (a.get("type") or "") and a.get("moving_time"):
+            if 0 < (monday - dt.date.fromisoformat(a["start_date_local"][:10])).days <= 28:
+                ride = max(ride, a["moving_time"] / 60)
         if "Run" not in (a.get("type") or "") or not a.get("moving_time"):
             continue
         seen = True
@@ -84,7 +87,8 @@ def recent_running(activities: list[dict], today: dt.date) -> dict | None:
     if not seen:
         return None
     return {"week_start": monday, "run_budget": max(200.0, 1.2 * max(weeks)),
-            "long_min": max(60.0, 1.15 * longest + 5), "weeks": [round(w) for w in weeks], "longest": round(longest)}
+            "long_min": max(60.0, 1.15 * longest + 5), "ride_long_min": max(90.0, 1.2 * ride + 10),
+            "weeks": [round(w) for w in weeks], "longest": round(longest), "longest_ride": round(ride)}
 
 
 def intensity_mix(activities: list[dict], today: dt.date, days: int = 28) -> dict | None:

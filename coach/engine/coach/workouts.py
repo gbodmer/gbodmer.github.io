@@ -15,7 +15,7 @@ from .athlete import Paces, fmt_pace
 IF = {
     "rest": 0, "social": 0.58, "recovery": 0.62, "easy": 0.70, "easy_strides": 0.72, "long": 0.74,
     "long_ff": 0.77, "progression": 0.76, "long_mp": 0.79, "mp_run": 0.82, "race_reps": 0.86, "threshold": 0.85, "vo2": 0.86, "test_5k": 0.90,
-    "ride_recovery": 0.55, "ride_z2": 0.65, "ride_sweetspot": 0.80, "ride_vo2": 0.82, "ride_3015": 0.83, "ride_test": 0.88,
+    "ride_recovery": 0.55, "ride_z2": 0.65, "ride_long": 0.66, "ride_sweetspot": 0.80, "ride_vo2": 0.82, "ride_3015": 0.83, "ride_test": 0.88,
     "strength_a": 0.60, "strength_b": 0.55, "strength_m": 0.55,
     "race": 1.0,
 }
@@ -69,7 +69,7 @@ STRENGTH = {
 BENEFIT = {"recovery": "Recovery", "social": "Recovery", "easy": "Aerobic base", "easy_strides": "Aerobic base + leg speed",
            "long": "Endurance", "long_ff": "Endurance + finishing strong", "long_mp": "Race-specific endurance",
            "progression": "Tempo", "mp_run": "Race pace", "race_reps": "Race pace", "threshold": "Threshold", "vo2": "VO2max",
-           "test_5k": "Fitness test", "ride_recovery": "Recovery", "ride_z2": "Aerobic base", "ride_sweetspot": "Threshold (sweet spot)",
+           "test_5k": "Fitness test", "ride_recovery": "Recovery", "ride_z2": "Aerobic base", "ride_long": "Endurance", "ride_sweetspot": "Threshold (sweet spot)",
            "ride_vo2": "VO2max", "ride_3015": "VO2max + anaerobic", "ride_test": "Fitness test",
            "strength_a": "Max strength", "strength_b": "Power + stability", "strength_m": "Keep strength"}
 FAMILY = {"threshold": "threshold", "vo2": "vo2", "mp_run": "race", "race_reps": "race", "long_mp": "race",
@@ -82,7 +82,7 @@ DOWNGRADE = {
     "test_5k": "easy_strides", "ride_test": "ride_z2",
     "long_mp": "long", "long_ff": "long", "progression": "easy", "long": "easy", "easy_strides": "easy", "easy": "recovery",
     "recovery": "rest", "ride_vo2": "ride_z2", "ride_sweetspot": "ride_z2",
-    "ride_z2": "ride_recovery", "ride_recovery": "rest", "ride_3015": "ride_z2",
+    "ride_z2": "ride_recovery", "ride_recovery": "rest", "ride_3015": "ride_z2", "ride_long": "ride_z2",
 }
 
 
@@ -242,6 +242,9 @@ def render(s: Session, p: Paces, phase: str) -> Session:
         s.notes.append("Practise race fuelling: 60-90 g carbs/h during the MP block.")
     elif k == "ride_recovery":
         s.name, s.steps = f"Recovery spin {m}'", f"- {m}m {watts(45, 55)}"
+    elif k == "ride_long":
+        s.name, s.steps = f"Long ride {m}'", f"- {m}m {watts(58, 72)}"
+        s.notes.append("Steady and easy enough to talk. Eat 40-60 g of carbs per hour.")
     elif k == "ride_z2":
         s.name, s.steps = f"Endurance ride {m}'", f"- {m}m {watts(60, 72)}"
     elif k == "ride_sweetspot":
@@ -271,5 +274,7 @@ def downgrade(s: Session, p: Paces, phase: str) -> Session:
         minutes = min(40, minutes)
     if new_kind == "ride_recovery":
         minutes = min(45, minutes)
+    if s.kind == "ride_long":
+        minutes = min(60, minutes)
     out = Session(date=s.date, kind=new_kind, minutes=minutes, mp_minutes=s.mp_minutes)
     return render(out, p, phase)

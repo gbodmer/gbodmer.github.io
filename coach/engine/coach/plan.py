@@ -33,8 +33,9 @@ def phase_for(day: dt.date, race: dt.date) -> tuple[str, int]:
     return "taper", weeks_out
 
 
-def _roles(avail: dict[str, int], rest_days=(), fixed_days=()) -> dict[int, str]:
-    """Assign long / q1 / q2 / easy / fixed / rest to weekdays (0 = Monday)."""
+def _roles(avail: dict[str, int], rest_days=(), fixed_days=(), second_long: bool = True) -> dict[int, str]:
+    """Assign long / long2 / q1 / q2 / easy / fixed / rest to weekdays (0 = Monday).
+    long2 = a second long day (100+ minutes available) next to the long run: a long endurance ride."""
     mins = {i: int(avail.get(d, 0)) for i, d in enumerate(DAYS)}
     roles = {i: "rest" for i in range(7)}
     for i in fixed_days:
@@ -60,6 +61,10 @@ def _roles(avail: dict[str, int], rest_days=(), fixed_days=()) -> dict[int, str]
             break
     for name, i in zip(["q1", "q2"], sorted(picked)):
         roles[i] = name
+    if second_long:
+        nxt = [i for i in open_days if roles[i] == "rest" and mins[i] >= 100 and gap(i, long_day) == 1]
+        if nxt:
+            roles[max(nxt, key=lambda i: ((i - long_day) % 7 == 1, mins[i]))] = "long2"
     for i in open_days:
         if roles[i] == "rest":
             roles[i] = "easy"
@@ -195,6 +200,12 @@ def _ramp(out: list[Session], monday: dt.date, cfg: dict, paces: Paces, phase: s
             new = Session(s.date, kind, m, mp_minutes=min(s.mp_minutes, m // 4))
             new.notes.append("Long run is building up step by step from your recent runs.")
             out[i] = render(new, paces, phase)
+    ride_allowed = rec.get("ride_long_min", 10 ** 6) * 1.15 ** k
+    for i, s in enumerate(out):
+        if s.kind == "ride_long" and s.minutes > ride_allowed:
+            new = Session(s.date, "ride_long", int(round(ride_allowed / 5) * 5))
+            new.notes.append("Long ride is building up step by step from your recent rides.")
+            out[i] = render(new, paces, phase)
     excess = sum(s.minutes for s in out if s.sport == "Run" and s.kind not in ("rest", "race")) - budget
     for i in reversed(range(7)):
         s = out[i]
@@ -223,7 +234,7 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     fixed_cfg = {k: v for k, v in cfg.get("fixed", {}).items() if k in DAYS}
     wd = day.weekday()
     phase, weeks_out = phase_for(day, race)
-    roles = _roles(avail, set(pcfg.get("rest_days", [])), {DAYS.index(k) for k in fixed_cfg})
+    roles = _roles(avail, set(pcfg.get("rest_days", [])), {DAYS.index(k) for k in fixed_cfg}, second_long=bike)
     role = roles[wd]
     cap = int(avail.get(DAYS[wd], 0))
     days_to_race = (race - day).days
@@ -262,6 +273,8 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     # Target length by role, never above the weekday cap.
     if role == "long":
         minutes = min(cap, {"marathon": 165, "half": 125, "10k": 100, "5k": 90}[dist])
+    elif role == "long2":
+        minutes = min(cap, 180)
     elif role in ("q1", "q2"):
         minutes = min(cap, int(pcfg.get("quality_minutes", 75)))
     else:
@@ -277,13 +290,15 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     kind, mp_minutes = "easy", 0
     if phase == "post":
         if bike:  # after the race the bike block starts
-            kind = {"q1": "ride_3015" if weeks_out % 2 else "ride_vo2", "q2": "ride_sweetspot", "long": "ride_z2", "easy": "easy"}[role]
+            kind = {"q1": "ride_3015" if weeks_out % 2 else "ride_vo2", "q2": "ride_sweetspot", "long": "ride_long", "long2": "ride_long", "easy": "easy"}[role]
         else:
-            kind = {"q1": "threshold", "q2": "easy_strides", "long": "long", "easy": "easy"}[role]
+            kind = {"q1": "threshold", "q2": "easy_strides", "long": "long", "long2": "easy", "easy": "easy"}[role]
             minutes = min(minutes, 90)
         if (day - race).days < (14 if long_race else 7):  # recover from the race first
             kind = "ride_recovery" if (bike and role != "easy") else "recovery"
             minutes = min(minutes, 45)
+    elif role == "long2":
+        kind = "ride_long"       # low impact the day after (or before) the long run
     elif role == "long":
         if phase == "base" or not long_race:
             kind = "long"
@@ -328,7 +343,7 @@ def _template(day: dt.date, cfg: dict, paces: Paces) -> Session:
     else:  # easy days: one easy ride per week in build for low-impact volume
         easy_days = [i for i, r in roles.items() if r == "easy"]
         kind = "easy_strides" if wd == min(easy_days) and len(easy_days) > 1 and phase != "taper" else "easy"
-        if bike and phase in ("build", "peak") and wd == max(easy_days):
+        if bike and phase in ("build", "peak") and wd == max(easy_days) and "long2" not in roles.values():
             kind = "ride_z2"
             minutes = int(min(cap, 60) * scale)
 
@@ -352,6 +367,7 @@ def outline(cfg: dict, paces: Paces, today: dt.date, max_weeks: int = 30) -> lis
         rows.append({"week": monday.isoformat(), "phase": phase, "weeks_out": weeks_out,
                      "hours": round(sum(s.total_minutes for s in wk if s.kind != "race") / 60, 1),
                      "run_min": sum(s.minutes for s in wk if s.sport == "Run" and s.kind != "race"),
+                     "long_ride": max((x.minutes for x in wk if x.kind == "ride_long"), default=0),
                      "long": long, "hard": sum(1 for s in wk if s.hard and s.kind != "race"),
                      "strength": sum(1 for s in wk if s.extra),
                      "easier": phase in ("base", "build") and weeks_out % 4 == 3,

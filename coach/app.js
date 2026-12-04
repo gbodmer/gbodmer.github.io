@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "5";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "6";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -681,6 +681,7 @@ async function renderPerf(root) {
         h("table", { class: "table", style: "margin-top:8px" },
           h("tr", {}, h("td", {}, "This week"), h("td", {}, `${num(nowW.hours, 1)} h · long run ${num(nowW.long)} min · ${nowW.hard} hard`)),
           h("tr", {}, h("td", {}, "Long run builds to"), h("td", {}, `${num(peakLong)} min`)),
+          Math.max(...ol.map((w) => w.long_ride || 0)) ? h("tr", {}, h("td", {}, "Long ride builds to"), h("td", {}, `${num(Math.max(...ol.map((w) => w.long_ride || 0)))} min`)) : null,
           h("tr", {}, h("td", {}, "Easier weeks"), h("td", {}, `${easier}${tests ? ` · ${tests} fitness tests` : ""}`)),
           h("tr", {}, h("td", {}, "Strength"), h("td", {}, `${ol.reduce((t, w) => t + w.strength, 0)} sessions planned`))),
         h("p", { class: "muted small", style: "margin:8px 0 0" }, "The outline is rebuilt every day from what you actually did, so the weeks ahead shift when your training does.")));
