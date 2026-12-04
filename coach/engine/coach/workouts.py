@@ -133,6 +133,12 @@ def render(s: Session, p: Paces, phase: str) -> Session:
     thr = band(T / 0.98, T / 1.02)
     vo2 = band(p.interval / 0.99, p.interval / 1.02)
     strides = band(T / 1.12, T / 1.18)
+    # Easy running is steered by heart rate (a cap), hard running by pace.
+    easy_hr, long_hr, rec_hr = p.hr_band(0.88), p.hr_band(0.89), p.hr_band(0.81)
+
+    def cap_note(frac: float) -> str:
+        return f"Heart rate decides: stay under {p.hr_cap(frac)} bpm, whatever the pace (about {fmt_pace(p.easy_hi)}-{fmt_pace(p.easy_lo)} /km on the flat)."
+
     m = s.minutes
     k = s.kind
     s.sport = "Ride" if k.startswith("ride") else "WeightTraining" if k.startswith("strength") else "Run"
@@ -149,15 +155,22 @@ def render(s: Session, p: Paces, phase: str) -> Session:
         s.name, s.steps = "Rest day", ""
     elif k == "social":
         s.name = s.name or f"Z1 social run {m}'"
-        s.steps = f"- {m}m {band(T / 0.55, T / 0.76)}"
-        s.notes.append("Talking pace only. If you can't chat in full sentences, slow down.")
+        s.steps = f"- {m}m {rec_hr or band(T / 0.55, T / 0.76)}"
+        s.notes.append("Talking pace only. If you can't chat in full sentences, slow down."
+                       + (f" Heart rate under {p.hr_cap(0.81)} bpm." if rec_hr else ""))
     elif k == "recovery":
-        s.name, s.steps = f"Recovery run {m}'", f"- {m}m {rec}"
+        s.name, s.steps = f"Recovery run {m}'", f"- {m}m {rec_hr or rec}"
+        if rec_hr:
+            s.notes.append(f"Stay under {p.hr_cap(0.81)} bpm.")
     elif k == "easy":
-        s.name, s.steps = f"Easy run {m}'", f"- {m}m {easy}"
+        s.name, s.steps = f"Easy run {m}'", f"- {m}m {easy_hr or easy}"
+        if easy_hr:
+            s.notes.append(cap_note(0.88))
     elif k == "easy_strides":
         s.name = f"Easy {m}' + strides"
-        s.steps = f"- {m - 7}m {easy}\n\nStrides 6x\n- 20s {strides}\n- 50s {rec}"
+        s.steps = f"- {m - 7}m {easy_hr or easy}\n\nStrides 6x\n- 20s {strides}\n- 50s {rec}"
+        if easy_hr:
+            s.notes.append(cap_note(0.88))
     elif k == "threshold":
         rep = {"base": 6, "build": 10, "peak": 12}.get(phase, 8)
         # at most ~36' of threshold work in one session
@@ -209,17 +222,23 @@ def render(s: Session, p: Paces, phase: str) -> Session:
         s.notes.append("20 minutes as hard as you can hold evenly. Your FTP estimate updates from this ride.")
     elif k == "long":
         s.name = f"Long run {m}'"
-        s.steps = f"- {m}m {easy}"
+        s.steps = f"- {m}m {long_hr or easy}"
+        if long_hr:
+            s.notes.append(cap_note(0.89))
     elif k in ("long_ff", "progression"):
         fast = 15 if m >= 60 else 12
         steady = band(T / 0.90, T / 0.97)   # between marathon and threshold effort
         s.name = f"Long run {m}' with fast finish" if k == "long_ff" else f"Progression run {m}'"
-        s.steps = f"- {m - fast - 5}m {easy}\n\nFast finish\n- {fast}m {steady}\n\n- 5m {easy}"
+        s.steps = f"- {m - fast - 5}m {long_hr or easy}\n\nFast finish\n- {fast}m {steady}\n\n- 5m {easy}"
+        if long_hr:
+            s.notes.append(f"Easy part: heart rate under {p.hr_cap(0.89)} bpm.")
         s.notes.append("Finish strong but controlled: comfortably hard, not a race.")
     elif k == "long_mp":
         mpm = min(s.mp_minutes or 30, m - 30)
         s.name = f"Long run {m}' with {mpm}' @ {'MP' if p.race == 'marathon' else 'race pace'}"
-        s.steps = f"- {m - mpm - 5}m {easy}\n\nMarathon pace\n- {mpm}m {mp}\n\n- 5m {easy}"
+        s.steps = f"- {m - mpm - 5}m {long_hr or easy}\n\nMarathon pace\n- {mpm}m {mp}\n\n- 5m {easy}"
+        if long_hr:
+            s.notes.append(f"Easy part: heart rate under {p.hr_cap(0.89)} bpm.")
         s.notes.append("Practise race fuelling: 60-90 g carbs/h during the MP block.")
     elif k == "ride_recovery":
         s.name, s.steps = f"Recovery spin {m}'", f"- {m}m {watts(45, 55)}"

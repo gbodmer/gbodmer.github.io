@@ -177,3 +177,9 @@ svg { max-width: 100%; }
 .row.left { justify-content: flex-start; }
 .moves li b { flex: none; max-width: 58%; overflow-wrap: normal; }
 .moves li span { flex: 1; white-space: normal; text-align: right; }
+
+/* ---- v4: chips (feedback, extra time) ---- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { border: 0; border-radius: 999px; padding: 8px 14px; font: 600 14px -apple-system, sans-serif; background: var(--fill); color: var(--text); }
+.chip.on { background: var(--blue); color: #fff; }
+.sheet .section-title { font-size: 17px; margin: 16px 4px 4px; }

@@ -227,3 +227,58 @@ def forecast(cfg: dict, est: dict, today, recent: dict | None, wellness: list[di
     if sleeps and sum(sleeps) / len(sleeps) < 7:
         f.append({"t": "Sleep", "w": f"You average {sum(sleeps) / len(sleeps):.1f} h on recorded nights. More sleep is the cheapest performance gain."})
     return out
+
+
+def race_plan(cfg: dict, est: dict | None, activities: list[dict], today) -> dict:
+    """Pacing and fuelling for race day, shaped by the long runs you actually did."""
+    import datetime as dt
+
+    from .athlete import parse_time
+    goal = cfg["goal"]
+    dist = goal.get("distance", "marathon")
+    km = DISTANCES[dist] / 1000
+    target = parse_time(goal["target_time"])
+    pace = target / km
+    weight = (est or {}).get("weight") or cfg["athlete"]["weight_kg"]
+
+    # long runs of the last 8 weeks: how many, how long, how much the heart rate drifted
+    since = (today - dt.timedelta(days=56)).isoformat()
+    need_min = {"marathon": 120, "half": 80}.get(dist, 60)
+    longs = [a for a in activities if "Run" in (a.get("type") or "") and (a.get("start_date_local") or "")[:10] >= since
+             and (a.get("moving_time") or 0) >= need_min * 60]
+    drift = [a["decoupling"] for a in longs if a.get("decoupling") is not None]
+    long_info = {"count": len(longs), "need_min": need_min,
+                 "longest_min": round(max((a["moving_time"] for a in longs), default=0) / 60),
+                 "longest_km": round(max((a.get("distance") or 0 for a in longs), default=0) / 1000, 1),
+                 "drift": round(sum(drift) / len(drift), 1) if drift else None}
+    now = ((est or {}).get("pred") or {}).get(dist, {}).get("now")
+    proven = len(longs) >= 3 and (long_info["drift"] is None or long_info["drift"] < 5)
+    # start a touch slower than goal pace; how much depends on how proven your endurance is
+    start_km = {"marathon": 5, "half": 3, "10k": 1, "5k": 1}[dist]
+    ease = 3 if proven else 6
+    start_pace = pace + ease
+    rest_pace = (target - start_pace * start_km) / (km - start_km)
+    step = 5 if dist in ("marathon", "half") else 1
+    marks = [float(x) for x in range(step, int(km) + 1, step)]
+    if marks[-1] < km - 0.01:
+        marks.append(km)
+    splits = [{"km": round(m, 1), "t": round(start_pace * min(m, start_km) + rest_pace * max(0.0, m - start_km))} for m in marks]
+    plan = {"distance": dist, "target": round(target), "pace": round(pace), "now": now, "start_km": start_km,
+            "start_pace": round(start_pace), "rest_pace": round(rest_pace), "splits": splits, "long_runs": long_info, "proven": proven,
+            "advice": [f"First {start_km} km at {round(start_pace) // 60}:{round(start_pace) % 60:02d} /km, deliberately {ease} s/km slower than goal pace. Then settle at {round(rest_pace) // 60}:{round(rest_pace) % 60:02d} /km.",
+                       "Run the middle on rhythm, not on the watch. The race starts in the last quarter: push there only if you feel strong."]}
+    if not proven and dist in ("marathon", "half"):
+        plan["advice"].append(f"You have {len(longs)} run(s) over {need_min} min in the last 8 weeks"
+                              + (f" and your heart rate drifted {long_info['drift']} % on them" if long_info["drift"] else "")
+                              + ". Until that improves, start conservatively: the plan builds exactly this.")
+    if now and now > target * 1.03:
+        plan["advice"].append("Today's fitness is not at goal pace yet. If that is still true two weeks before the race, pace by the 'now' time instead.")
+    if dist in ("marathon", "half"):
+        hours = target / 3600
+        per_h = (60, 90) if dist == "marathon" else (30, 60)
+        plan["fuel"] = {"carbs_h": list(per_h), "total_g": [round(per_h[0] * hours), round(per_h[1] * hours)],
+                        "gels_25g": [round(per_h[0] * hours / 25), round(per_h[1] * hours / 25)], "first_min": 20, "every_min": [20, 25],
+                        "fluid_ml_h": [400, 800],
+                        "load_g_day": [round(10 * weight), round(12 * weight)] if dist == "marathon" else [round(7 * weight), round(10 * weight)],
+                        "breakfast_g": [round(1 * weight), round(4 * weight)], "caffeine_mg": [round(3 * weight), round(6 * weight)]}
+    return plan

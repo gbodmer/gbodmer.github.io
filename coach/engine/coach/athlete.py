@@ -82,6 +82,18 @@ class Paces:
     icu_threshold: float | None = None  # threshold pace set in Intervals.icu (s/km)
     ride_scale: float = 1.0         # my FTP estimate / FTP set in Intervals.icu
     race: str = "marathon"          # goal distance: 5k | 10k | half | marathon
+    lthr: float | None = None       # my threshold heart-rate estimate (bpm); None = no heart-rate caps
+    icu_lthr: float | None = None   # threshold heart rate set in Intervals.icu (what "% LTHR" refers to)
+
+    def hr_cap(self, frac: float) -> int | None:
+        return round(frac * self.lthr) if self.lthr else None
+
+    def hr_band(self, cap_frac: float, lo_frac: float = 0.62) -> str | None:
+        """Heart-rate target 'lo-cap% LTHR' in Intervals.icu terms, capped at cap_frac of MY threshold."""
+        if not self.lthr:
+            return None
+        base = self.icu_lthr or self.lthr
+        return f"{round(100 * lo_frac * self.lthr / base)}-{round(100 * cap_frac * self.lthr / base)}% LTHR"
 
     @property
     def race_km(self) -> float:

@@ -111,6 +111,64 @@ def intensity_mix(activities: list[dict], today: dt.date, days: int = 28) -> dic
             "top": round(top / total, 3), "hours": round(total / 3600, 1)}
 
 
+def _rpe(a: dict):
+    return a.get("icu_rpe") or a.get("perceived_exertion")
+
+
+def day_feedback(activities: list[dict], day: dt.date) -> dict | None:
+    """How a day's training felt: effort 1-10 and feel 1 (strong) to 5 (weak), from the watch or the app."""
+    acts = [a for a in activities if (a.get("start_date_local") or "")[:10] == day.isoformat()]
+    rpe = max((_rpe(a) for a in acts if _rpe(a)), default=None)
+    feel = max((a.get("feel") for a in acts if a.get("feel")), default=None)
+    return {"rpe": rpe, "feel": feel} if (rpe or feel) else None
+
+
+def weekly_review(past_events: list[dict], activities: list[dict], wellness: list[dict], today: dt.date) -> dict | None:
+    """Last week (Mon-Sun): what was planned, what you did, and what that means."""
+    monday = today - dt.timedelta(days=today.weekday())
+    start, end = monday - dt.timedelta(days=7), monday - dt.timedelta(days=1)
+    in_week = lambda s: start.isoformat() <= (s or "")[:10] <= end.isoformat()  # noqa: E731
+    acts = [a for a in activities if in_week(a.get("start_date_local"))]
+    planned = [e for e in past_events if in_week(e.get("start_date_local")) and (e.get("external_id") or "").startswith(EXTERNAL_PREFIX)
+               and "note-" not in (e.get("external_id") or "") and "review-" not in (e.get("external_id") or "")]
+    if not acts and not planned:
+        return None
+    fam = lambda t: "run" if "Run" in (t or "") else "ride" if "Ride" in (t or "") else "strength" if ("Weight" in (t or "") or "Strength" in (t or "")) else "other"  # noqa: E731
+    done, missed = [], []
+    for e in planned:
+        d, f = e["start_date_local"][:10], fam(e.get("type"))
+        same = [a for a in acts if a["start_date_local"][:10] == d and fam(a.get("type")) == f]
+        if f == "strength":
+            ok = bool(same)
+        elif e.get("icu_training_load"):
+            ok = sum(a.get("icu_training_load") or 0 for a in same) >= 0.7 * e["icu_training_load"]
+        else:
+            ok = sum(a.get("moving_time") or 0 for a in same) >= 0.6 * (e.get("moving_time") or 1)
+        (done if ok else missed).append(e.get("name") or "")
+    hard_keys = tuple(k for k, _ in _NAME_FAMILY) + ("Long run", "test")
+    is_hard = lambda n: any(k in n for k in hard_keys)  # noqa: E731
+    hours = sum(a.get("moving_time") or 0 for a in acts) / 3600
+    planned_h = sum(e.get("moving_time") or 0 for e in planned) / 3600
+    runs = [a for a in acts if fam(a.get("type")) == "run"]
+    ctl = {r.get("id"): r.get("ctl") for r in wellness}
+    c1, c0 = ctl.get(end.isoformat()), ctl.get((start - dt.timedelta(days=1)).isoformat())
+    fb = [x for x in (_rpe(a) for a in acts) if x]
+    comp = len(done) / len(planned) if planned else None
+    verdict = ("The coach started planning during this week." if comp is None else
+               "Strong week: you did what was planned." if comp >= 0.85 else
+               "Solid week with a few gaps." if comp >= 0.6 else
+               "Patchy week. Consistency is the first thing to fix.")
+    return {"start": start.isoformat(), "end": end.isoformat(), "planned": len(planned), "done": len(done),
+            "compliance": round(comp, 2) if comp is not None else None, "missed": missed[:6],
+            "hard_done": sum(1 for n in done if is_hard(n)), "hard_planned": sum(1 for n in done + missed if is_hard(n)),
+            "hours": round(hours, 1), "planned_hours": round(planned_h, 1), "sessions": len(acts),
+            "run_km": round(sum(a.get("distance") or 0 for a in runs) / 1000, 1),
+            "long_min": round(max((a.get("moving_time") or 0 for a in runs), default=0) / 60),
+            "load": round(sum(a.get("icu_training_load") or 0 for a in acts)),
+            "fitness_change": round(c1 - c0, 1) if c1 is not None and c0 is not None else None,
+            "avg_effort": round(sum(fb) / len(fb), 1) if fb else None, "verdict": verdict}
+
+
 _NAME_FAMILY = (("Threshold", "threshold"), ("VO2max ride", "bike_vo2"), ("VO2max", "vo2"), ("Sweet spot", "sweetspot"),
                 ("pace", "race"), ("@ MP", "race"))
 
@@ -120,9 +178,15 @@ def progression_levels(past_events: list[dict], activities: list[dict], today: d
     last 4 weeks raises that session type a level (more or longer repeats);
     two misses in a row lower it. Same idea as adaptive plans elsewhere."""
     load_by_day: dict[str, float] = {}
+    rpe_by_day: dict[str, float] = {}
+    feel_by_day: dict[str, float] = {}
     for a in activities:
         d = (a.get("start_date_local") or "")[:10]
         load_by_day[d] = load_by_day.get(d, 0.0) + (a.get("icu_training_load") or 0)
+        if _rpe(a):
+            rpe_by_day[d] = max(rpe_by_day.get(d, 0), _rpe(a))
+        if a.get("feel"):
+            feel_by_day[d] = max(feel_by_day.get(d, 0), a["feel"])
     since, upto = (today - dt.timedelta(days=28)).isoformat(), today.isoformat()
     hist: dict[str, list[bool]] = {}
     for e in sorted(past_events, key=lambda e: e.get("start_date_local", "")):
@@ -133,14 +197,88 @@ def progression_levels(past_events: list[dict], activities: list[dict], today: d
         fam = next((f for key, f in _NAME_FAMILY if key in (e.get("name") or "")), None)
         planned = e.get("icu_training_load") or 0
         if fam and planned:
-            hist.setdefault(fam, []).append(load_by_day.get(d, 0.0) >= 0.7 * planned)
+            ok = load_by_day.get(d, 0.0) >= 0.7 * planned
+            # how it felt counts too: done but at the limit earns nothing, done and comfortable earns double
+            score = 0.0 if not ok else 0.0 if (rpe_by_day.get(d, 0) >= 10 or feel_by_day.get(d, 0) >= 5) else \
+                2.0 if 0 < rpe_by_day.get(d, 0) <= 5 else 1.0
+            hist.setdefault(fam, []).append((ok, score))
     levels = {}
     for fam, results in hist.items():
-        lvl = min(3, sum(results))
-        if len(results) >= 2 and not results[-1] and not results[-2]:
+        lvl = min(3, int(sum(sc for _, sc in results)))
+        if len(results) >= 2 and not results[-1][0] and not results[-2][0]:
             lvl = -1
         levels[fam] = lvl
     return levels
+
+
+def unplanned_hard(activities: list[dict], day: dt.date) -> bool:
+    """Did that day contain real hard work (10+ min in heart-rate zone 4 or above, or a very intense session)?"""
+    for a in activities:
+        if (a.get("start_date_local") or "")[:10] != day.isoformat():
+            continue
+        z = a.get("icu_hr_zone_times") or []
+        top = sum((v if isinstance(v, (int, float)) else (v or {}).get("secs", 0)) or 0 for v in z[3:])
+        if top >= 600 or ((a.get("icu_intensity") or 0) >= 88 and (a.get("moving_time") or 0) >= 1800):
+            return True
+    return False
+
+
+def suggest_extra(cfg: dict, plan: list[Session], state, activities: list[dict], today: dt.date, paces, phase: str,
+                  minutes: int, sport: str = "any", variant: int = 0) -> dict:
+    """You found extra time today: what is the most useful thing to add?"""
+    t, nxt = plan[0], (plan[1] if len(plan) > 1 else None)
+    r = state.get("readiness")
+    r = 0.0 if _nan(r) else float(r)
+    ctl, atl = state.get("ctl"), state.get("atl")
+    spike = not _nan(ctl) and not _nan(atl) and ctl >= 15 and atl / ctl > 1.5
+    tired = r < -0.75 or spike
+    bike = cfg.get("sports", {}).get("bike", True)
+    scfg = cfg.get("strength", {})
+    hard_today = t.hard or unplanned_hard(activities, today)
+    next_hard = bool(nxt and nxt.hard)
+    mix = cfg.get("_mix") or {}
+    rec = cfg.get("_recent") or {}
+    monday = today - dt.timedelta(days=today.weekday())
+    run_done = sum((a.get("moving_time") or 0) / 60 for a in activities if "Run" in (a.get("type") or "")
+                   and (a.get("start_date_local") or "")[:10] >= monday.isoformat())
+    run_left = sum(s.minutes for s in plan if s.sport == "Run" and s.date <= monday + dt.timedelta(days=6))
+    run_room = (rec.get("run_budget", 10 ** 6) - run_done - run_left) if rec else 10 ** 6
+    did_strength = any(("Weight" in (a.get("type") or "")) and (a.get("start_date_local") or "")[:10] == today.isoformat() for a in activities)
+    opts: list[tuple[str, int, str]] = []
+    if tired:
+        why_t = "Your body is asking for recovery today" + (" (your last 7 days were a big jump in load)" if spike else "") + ", so extra time should be very easy."
+        if bike:
+            opts.append(("ride_recovery", min(minutes, 40), why_t))
+        opts.append(("recovery", min(minutes, 30), why_t))
+    else:
+        if not hard_today and not next_hard and minutes >= 45 and mix.get("hard", 0) < 0.25:
+            if bike:
+                has_ss = any(s.kind == "ride_sweetspot" for s in plan)
+                opts.append(("ride_3015" if has_ss else "ride_sweetspot", min(minutes, 60),
+                             "You are fresh, tomorrow is not a hard day, and your recent training is light on hard work: a quality bike session adds the most."))
+            elif run_room >= 30:
+                opts.append(("progression", min(minutes, 50), "You are fresh and tomorrow is not a hard day: a progression run adds quality without a full interval session."))
+        if scfg.get("enabled") and not t.extra and not did_strength and not next_hard and minutes >= 20:
+            opts.append(("strength_a", min(minutes, 30), "A strength session fits today: nothing hard follows tomorrow."))
+        if bike:
+            opts.append(("ride_z2", min(minutes, 90), "Easy riding adds aerobic volume without extra impact on your legs"
+                         + (" (you already have a hard session today)." if hard_today else ".")))
+        if run_room >= 20:
+            opts.append(("easy", int(min(minutes, 60, run_room)), "An easy run adds running volume, which is what your marathon needs most."))
+        elif not bike:
+            opts.append(("recovery", min(minutes, 25), "Your running volume for this week is already at its safe limit, so keep it very short and easy."))
+    want = {"run": "Run", "ride": "Ride", "strength": "WeightTraining"}.get(sport)
+    sessions = []
+    for kind, mins, reason in opts:
+        s = render(Session(today, kind, max(15, int(mins)), equipment=scfg.get("equipment", "gym")), paces, phase)
+        if want is None or s.sport == want:
+            sessions.append((s, reason))
+    if not sessions:
+        return {"event": None, "why": "Nothing sensible fits that choice today. Try another sport or rest.", "count": 0}
+    s, reason = sessions[variant % len(sessions)]
+    ev = to_event(s, "-x")
+    ev["name"] = "Extra: " + ev["name"]
+    return {"event": ev, "why": reason, "count": len(sessions), "variant": variant % len(sessions)}
 
 
 def move_missed(plan: list[Session], activities: list[dict], today: dt.date, cfg: dict, paces, phase) -> str | None:
@@ -192,17 +330,41 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
     else:
         paces = build_paces(cfg["performances"], cfg["goal"]["target_time"], distance=dist)
 
+    if est and cfg.get("plan", {}).get("easy_by_hr", True) and est.get("lthr_run"):
+        paces.lthr = est["lthr_run"]
+        paces.icu_lthr = est.get("lthr_set") or est["lthr_run"]
+
     start = data.get("start") or (today - dt.timedelta(days=mcfg.get("history_days", 400)))
     model, state = (model_factory or light.fit)(cfg, wellness, activities, start, today)
+    extra_note = None
+    fb_note = None
+    fb = day_feedback(activities, today - dt.timedelta(days=1)) if live else None
+    if fb:
+        y_hard = planned_session(today - dt.timedelta(days=1), cfg, paces).hard
+        too_hard = (fb["feel"] or 0) >= 4 or (fb["rpe"] or 0) >= (10 if y_hard else 7)
+        if too_hard:
+            r_now = state.get("readiness")
+            state["readiness"] = (0.0 if _nan(r_now) else float(r_now)) - 0.5
+            fb_note = ("Yesterday felt harder than it should have"
+                       + (f" (effort {fb['rpe']:.0f}/10)" if fb["rpe"] else "") + ", so today is treated as a more tired day.")
 
     race = dt.date.fromisoformat(cfg["goal"]["race_date"])
     phase, weeks_out = phase_for(today, race)
     plan = [planned_session(today + dt.timedelta(days=i), cfg, paces) for i in range(mcfg.get("plan_days", 7))]
     extra0 = plan[0].extra
-    moved = move_missed(plan, activities, today, cfg, paces, phase) if live else None
+    yday = today - dt.timedelta(days=1)
+    if live and plan[0].hard and plan[0].kind not in ("race", "long", "long_mp", "long_ff", "test_5k", "ride_test") \
+            and unplanned_hard(activities, yday) and not planned_session(yday, cfg, paces).hard:
+        plan[0] = downgrade(plan[0], paces, phase)
+        extra_note = "You added a hard session yesterday that was not in the plan, so today's quality session becomes easy."
+    moved = move_missed(plan, activities, today, cfg, paces, phase) if live and not extra_note else None
     plan[0], why = decide(plan[0], state, model, mcfg.get("readiness_floor", -1.0), paces, phase)
     if moved:
         why.insert(0, moved)
+    if fb_note:
+        why.insert(0, fb_note)
+    if extra_note:
+        why.insert(0, extra_note)
     r0 = state.get("readiness")
     sleep0 = state.get("sleep_h")
     if extra0 and ((not _nan(r0) and r0 < -1.0) or (not _nan(sleep0) and sleep0 < 5.5) or plan[0].hard):
@@ -226,7 +388,17 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "est": {k: v for k, v in (est or {}).items() if not k.startswith("_")},
             "ramp": {k: v for k, v in (cfg.get("_recent") or {}).items() if k != "week_start"}, "forecast": fc,
             "mix": mix, "intensity": cfg.get("plan", {}).get("intensity", "standard"),
-            "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today)}
+            "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
+            # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
+            "cfg": {k: v for k, v in cfg.items() if not k.startswith("_")},
+            "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
+    review = None
+    try:
+        review = weekly_review(data.get("past_events") or [], activities, wellness, today) if live else None
+        info["review"] = review
+        info["race_plan"] = estimates.race_plan(cfg, est, activities, today)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"review/race plan unavailable: {type(e).__name__}: {e}")
 
     events = []
     for s in plan:
@@ -297,7 +469,30 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
                 f"({cfg['goal']['ftp_wkg'] * w:.0f} W)"]
     out += ["", "## Training paces (used for the workouts)", "| Zone | Pace |", "|---|---|"]
     out += [f"| {a} | {b} |" for a, b in paces.table()]
-    return {"events": events, "note": note, "report": "\n".join(out), "info": info, "why": why,
+    review_note = None
+    if review:
+        monday = today - dt.timedelta(days=today.weekday())
+        lines = [review["verdict"], (f"Done: {review['done']} of {review['planned']} planned sessions, " if review["planned"] else f"{review['sessions']} sessions, ") + f"{review['hours']} h"
+                 + (f" (planned {review['planned_hours']} h)" if review["planned_hours"] else "") + f", {review['run_km']} km running, long run {review['long_min']} min.",
+                 (f"Hard sessions completed: {review['hard_done']} of {review['hard_planned']}. " if review["planned"] else "") + f"Training load {review['load']}."
+                 + (f" Fitness {review['fitness_change']:+.1f}." if review["fitness_change"] is not None else "")]
+        if review["missed"]:
+            lines.append("Missed: " + "; ".join(review["missed"]) + ".")
+        review_note = {"category": "NOTE", "start_date_local": f"{monday.isoformat()}T00:00:00", "name": "Weekly review (coach)",
+                       "description": "\n".join(lines), "external_id": f"{EXTERNAL_PREFIX}review-{monday.isoformat()}"}
+        out[2:2] = ["## Last week"] + [f"- {x}" for x in lines] + [""]
+    rp = info.get("race_plan")
+    if rp:
+        fuel = rp.get("fuel")
+        out += ["", "## Race-day plan", *[f"- {x}" for x in rp["advice"]]]
+        if fuel:
+            out += [f"- Fuel: {fuel['carbs_h'][0]}-{fuel['carbs_h'][1]} g carbs/h ({fuel['total_g'][0]}-{fuel['total_g'][1]} g in total), first after {fuel['first_min']} min; "
+                    f"carb-load {fuel['load_g_day'][0]}-{fuel['load_g_day'][1]} g/day for the last 36-48 h."]
+    suggestion = None
+    if data.get("extra"):
+        x = data["extra"]
+        suggestion = suggest_extra(cfg, plan, state, activities, today, paces, phase, int(x.get("minutes", 30)), x.get("sport", "any"), int(x.get("variant", 0)))
+    return {"events": events, "note": note, "review_note": review_note, "suggestion": suggestion, "report": "\n".join(out), "info": info, "why": why,
             "status": model.status(), "warnings": warnings, "plan": plan}
 
 
@@ -314,4 +509,4 @@ def build_json(payload: str) -> str:
             extra.append("No hard run found in your history yet, so paces start from a careful guess. They adjust after your first fitness test.")
     res = build(cfg, data, today, source="app")
     res["warnings"] = extra + res["warnings"]
-    return json.dumps({k: res[k] for k in ("events", "note", "info", "why", "status", "warnings")})
+    return json.dumps({k: res[k] for k in ("events", "note", "review_note", "suggestion", "info", "why", "status", "warnings")})
