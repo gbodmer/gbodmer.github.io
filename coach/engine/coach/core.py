@@ -100,8 +100,10 @@ def decide(s: Session, state, model, floor: float, paces, phase) -> tuple[Sessio
         why.append(f"Your 7-day HRV ({h['now']:.0f} ms) is below your normal range ({h['low']:.0f}-{h['high']:.0f}): the hard part is cut by a third.")
         s = reduce(s, paces, phase)
     elif s.hard and -0.75 <= r < -0.35 and s.kind not in ("race", "test_5k", "ride_test"):
-        why.append(f"Readiness {r:+.1f} is a little below normal: same session, about a third less hard work.")
+        kind = s.kind
         s = reduce(s, paces, phase)
+        why.append(f"Readiness {r:+.1f} is a little below normal: " + ("same session, about a third less hard work." if s.kind == kind
+                                                                          else "same length, without the hard part."))
     ctl, atl = state.get("ctl"), state.get("atl")
     if s.hard and not _nan(ctl) and not _nan(atl) and ctl >= 15 and atl / ctl > 1.5:
         why.append(f"Your last 7 days were {atl / ctl:.1f}x your normal load: too big a jump, so no hard session today.")

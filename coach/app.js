@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "9";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "10";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };

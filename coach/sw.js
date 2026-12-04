@@ -1,6 +1,6 @@
 // Offline cache for the Coach app. Scope is /coach/ only, so the rest of
 // gbodmer.github.io is never touched. API calls always go to the network.
-const CACHE = "coach-v7", RUNTIME = "coach-py-0.27.7";
+const CACHE = "coach-v8", RUNTIME = "coach-py-0.27.7";
 const SHELL = ["./", "index.html", "style.css", "app.js", "worker.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

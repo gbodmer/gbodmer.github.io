@@ -321,7 +321,11 @@ def render(s: Session, p: Paces, phase: str) -> Session:
 
 
 def reduce(s: Session, p: Paces, phase: str) -> Session:
-    """The same session with about a third less hard work, for a slightly tired day."""
+    """The same session with about a third less hard work, for a slightly tired day.
+    Sessions with no repeats to cut (fast-finish long run, progression run, tests)
+    lose their hard part instead: the long run stays, the fast finish goes."""
+    if s.kind in ("long_ff", "progression", "test_5k", "ride_test"):
+        return downgrade(s, p, phase)
     out = Session(date=s.date, kind=s.kind, minutes=s.minutes, mp_minutes=s.mp_minutes, level=s.level, bonus=s.bonus,
                   variant=s.variant, scale=0.7, equipment=s.equipment, fill=s.fill)
     return render(out, p, phase)
