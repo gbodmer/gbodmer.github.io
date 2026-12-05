@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "13";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "14";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -623,6 +623,11 @@ async function renderToday(root) {
   else if (planState.warn) out.push(h("div", { class: "banner" }, planState.warn));
   if (!planState.busy && !planState.error && !why && !canPlan) out.push(h("div", { class: "banner" }, "The coach hasn't written today's plan yet. The automatic run can be late; open Settings → Plan settings to let the app plan for you instead."));
   if (!why && canPlan && !cfg.demo && !planState.busy && !planState.error) ensurePlan(false);
+  // today's plan was made before last night's sleep data reached the coach: redo it once now that it is here
+  const night = ((D.core && D.core.wellness) || []).find((r) => r.id === iso(today)) || {};
+  if (why && canPlan && !cfg.demo && !planState.busy && !planState.error && !planState.night && a.note.data && a.note.data.night_data === false && (night.sleepSecs || night.hrv)) {
+    planState.night = true; planState.ran = false; ensurePlan(true, "Last night's sleep data has arrived: updating today…");
+  }
 
   out.push(title("Next 7 days", "tap a day"));
   const week = h("div", { class: "week" }), detail = h("div", { style: "margin-top:12px" });
