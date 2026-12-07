@@ -87,6 +87,10 @@ def sanitize(cfg: dict) -> dict:
     if p.get("intensity") not in ("standard", "high"):
         p["intensity"] = "standard"
     p["volume_scale"] = _clamp(p.get("volume_scale", 1.0), 0.5, 1.3, 1.0)
+    if p.get("weekly_hours_max"):               # the whole week, strength included, stays inside this many hours
+        p["weekly_hours_max"] = _clamp(p["weekly_hours_max"], 3, 25, 7)
+    else:
+        p.pop("weekly_hours_max", None)
     p["easy_minutes"] = _clamp(p.get("easy_minutes", 50), 20, 90, 50)
     p["quality_minutes"] = _clamp(p.get("quality_minutes", 75), 40, 100, 75)
     if p.get("hard_sessions_max") is not None:

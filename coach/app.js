@@ -3,7 +3,7 @@
    The API key lives only in this browser's localStorage. */
 "use strict";
 
-const APP_VERSION = "14";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
+const APP_VERSION = "15";   // bump on every release: it is part of the file addresses, so phones never run a stale copy
 const API = "https://intervals.icu/api/v1";
 const LS = { cfg: "coach.cfg", cache: "coach.cache.v2." };
 const DEFAULTS = { athlete: "", key: "", race: "2027-04-11", raceName: "Zurich Marathon", target: "2:59:00", wkg: "5.0", demo: false };
@@ -203,7 +203,7 @@ function demo() {
     ftp_model: { cp: 305, w_prime: 22500, secs: 480, watts: 352, date: iso(addDays(today, -75)), decay: 0.94, lo: 279, hi: 297 },
     pred: { "5k": { now: 1226, peak: 1129, km: 5 }, "10k": { now: 2542, peak: 2341, km: 10 }, half: { now: 5631, peak: 5181, km: 21.0975 }, marathon: { now: 11723, peak: 10809, km: 42.195 } },
     paces: { easy: [346, 314], marathon: 278, threshold: 259, interval: 235, rep: 221 } };
-  const data = { overload: { rel: 0.9, high: false, lift: 2.09, km: 24, normal_km: 22, n_athletes: 74 }, hrv: { now: 91, low: 86, high: 97, nights: 6, status: "normal" }, v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, source: "github",
+  const data = { week_hours: { planned: 6.9, max: 7 }, overload: { rel: 0.9, high: false, lift: 2.09, km: 24, normal_km: 22, n_athletes: 74 }, hrv: { now: 91, low: 86, high: 97, nights: 6, status: "normal" }, v: 2, phase: "base", weeks_out: 18, model: "neural net", goal: { time: "2:59:00", pace: 255, wkg: 5, race: "Zurich Marathon", date: "2027-04-11", distance: "marathon" }, est, ramp: { run_budget: 200, long_min: 76, weeks: [0, 121, 51, 114], longest: 61 }, levels: { threshold: 1, bike_vo2: 0, sweetspot: 2 }, source: "github",
     cfg: { goal: { distance: "marathon", race_name: "Zurich Marathon", race_date: "2027-04-11", target_time: "2:59:00", ftp_wkg: 5 }, availability: { mon: 75, tue: 75, wed: 75, thu: 75, fri: 75, sat: 180, sun: 150 },
       sports: { bike: true }, strength: { enabled: true, equipment: "gym", minutes: 25 }, plan: { intensity: "high", volume_scale: 1, rest_days: ["fri"] }, model: { readiness_floor: -1 }, fixed: { tue: { kind: "social", name: "Z1 run with a friend", minutes: 60 } } },
     hr_caps: { easy: 150, long: 152, recovery: 139 },
@@ -630,6 +630,8 @@ async function renderToday(root) {
   }
 
   out.push(title("Next 7 days", "tap a day"));
+  const wh = a.note && a.note.data && a.note.data.week_hours;
+  if (wh && wh.planned) out.push(h("p", { class: "muted small weekhours" }, wh.max ? `This week's plan: ${wh.planned} h. Your limit is ${wh.max} h; every fourth week is an easier one.` : `This week's plan: ${wh.planned} h. No weekly limit set (Plan settings).`));
   const week = h("div", { class: "week" }), detail = h("div", { style: "margin-top:12px" });
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, i), e = on(wk, d), sx = on(strength, d), type = e ? sportOf(e.type) : "rest";
@@ -1003,7 +1005,7 @@ function cfgFromProfile(p, weight, ftp) {
     performances: p.recent5k ? { "5k": p.recent5k } : {},
     goal: ["fitness", "ftp"].includes(p.goal.distance) ? { distance: p.goal.distance, race_date: "" } : { distance: p.goal.distance, race_name: p.goal.name || "My race", race_date: p.goal.date, target_time: p.goal.target },
     availability: avail, sports: { bike: !!p.bike, run: p.focus !== "bikeonly" }, strength: { enabled: p.strength !== "off", equipment: p.strength === "gym" ? "gym" : "home", minutes: 25 },
-    plan: { rest_days: rest, focus: p.focus === "bikeonly" ? "bike" : p.focus || "run", intensity: p.intensity === "high" ? "high" : "standard", volume_scale: p.volume || 1, ...(p.hardmax ? { hard_sessions_max: p.hardmax } : {}), easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
+    plan: { rest_days: rest, focus: p.focus === "bikeonly" ? "bike" : p.focus || "run", intensity: p.intensity === "high" ? "high" : "standard", volume_scale: p.volume || 1, weekly_hours_max: p.weekly || 0, ...(p.hardmax ? { hard_sessions_max: p.hardmax } : {}), easy_minutes: Math.min(50, Math.max(30, Math.round(weekdayMax * 0.7 / 5) * 5)), quality_minutes: Math.min(75, weekdayMax), fitness_tests: true },
     model: { min_days: 60, readiness_floor: p.caution || -1.0, history_days: 200, plan_days: 7 }, overrides: (p.overrides || []).filter((o) => (o.to || o.from) >= iso(today)) };
   if (p.goal.wkg) c.goal.ftp_wkg = p.goal.wkg;
   if (p.fixed && p.fixed.day) c.fixed = { [p.fixed.day]: { kind: "social", name: p.fixed.name || "Easy run", minutes: p.fixed.minutes || 45 } };
@@ -1142,7 +1144,7 @@ async function openWizard() {
   const fx = eff && eff.fixed ? Object.entries(eff.fixed)[0] : null;
   const def = p || (eff ? { goal: { distance: eff.goal.no_event ? eff.goal.kind || "fitness" : eff.goal.distance, name: eff.goal.race_name, date: eff.goal.race_date, target: eff.goal.target_time, wkg: eff.goal.ftp_wkg },
     availability: eff.availability, bike: (eff.sports || {}).bike !== false, focus: (eff.sports || {}).run === false ? "bikeonly" : (eff.plan || {}).focus, strength: (eff.strength || {}).enabled === false ? "off" : ((eff.strength || {}).equipment || "gym"),
-    intensity: (eff.plan || {}).intensity, volume: (eff.plan || {}).volume_scale, hardmax: (eff.plan || {}).hard_sessions_max, caution: (eff.model || {}).readiness_floor,
+    intensity: (eff.plan || {}).intensity, volume: (eff.plan || {}).volume_scale, weekly: (eff.plan || {}).weekly_hours_max, hardmax: (eff.plan || {}).hard_sessions_max, caution: (eff.model || {}).readiness_floor,
     fixed: fx ? { day: fx[0], name: fx[1].name, minutes: fx[1].minutes } : null, recent5k: "" } : null) || { goal: { distance: g?.distance || "half", name: a?.note ? g.race : "", date: a?.note ? g.date : iso(addDays(today, 112)), target: a?.note ? g.target : "", wkg: a?.note ? g.wkg : "" },
     availability: { mon: 45, tue: 60, wed: 45, thu: 60, fri: 0, sat: 90, sun: 60 }, bike: false, strength: "home", fixed: null, recent5k: "" };
   f.elements.distance.value = def.goal.distance; f.elements.raceName.value = def.goal.name || ""; f.elements.race.value = def.goal.date; f.elements.target.value = def.goal.target || "";
@@ -1152,7 +1154,7 @@ async function openWizard() {
   noRace(); f.elements.strength.value = def.strength || "home";
   DAYKEYS.forEach((d) => { f.elements["day_" + d].value = def.availability[d] ?? 0; });
   const near = (el, v) => { const opts = [...el.options].map((o) => o.value).filter((x) => x !== ""); el.value = v == null || v === "" ? el.options[0].value : opts.reduce((b, x) => (Math.abs(+x - +v) < Math.abs(+b - +v) ? x : b), opts[0]); };
-  near(f.elements.volume, def.volume ?? 1); f.elements.hardmax.value = def.hardmax ? String(def.hardmax) : ""; near(f.elements.caution, def.caution ?? -1);
+  near(f.elements.volume, def.volume ?? 1); f.elements.weekly.value = def.weekly || ""; f.elements.hardmax.value = def.hardmax ? String(def.hardmax) : ""; near(f.elements.caution, def.caution ?? -1);
   DAYKEYS.forEach((d) => near(f.elements["day_" + d], def.availability[d] ?? 0));
   for (const k of ["offFrom", "offTo"]) { f.elements[k].value = ""; f.elements[k].min = iso(today); }
   f.elements.offMax.value = ""; f.elements.offHard.value = "yes"; f.elements.offBike.value = "yes";
@@ -1191,7 +1193,7 @@ $("#wizard-form").addEventListener("submit", (ev) => {
     ...(v("offHard") === "no" ? { intensity: "none" } : {}), ...(v("offBike") === "no" ? { bike: false } : {}), note: "Time off / travel (set in the app)" } : null;
   const fixed = v("fixedDay") ? { day: v("fixedDay"), name: v("fixedName"), minutes: Math.min(parseInt(v("fixedMin")) || 45, availability[v("fixedDay")] || 45) } : null;
   const prof = { goal: { distance: v("distance"), name: v("raceName"), date: v("race"), target, wkg: parseFloat(v("wkg")) || null }, availability,
-    bike: v("bike") !== "no", focus: ["endurance", "bike", "bikeonly"].includes(v("bike")) ? v("bike") : "run", intensity: v("intensity"), strength: v("strength"), volume: +v("volume"), hardmax: v("hardmax") ? +v("hardmax") : null, caution: +v("caution"), fixed, recent5k: v("recent5k") };
+    bike: v("bike") !== "no", focus: ["endurance", "bike", "bikeonly"].includes(v("bike")) ? v("bike") : "run", intensity: v("intensity"), strength: v("strength"), volume: +v("volume"), weekly: +v("weekly") || 0, hardmax: v("hardmax") ? +v("hardmax") : null, caution: +v("caution"), fixed, recent5k: v("recent5k") };
   $("#wizard").close(); $("#wizard-hint").className = "muted small";
   if (cfg.demo) return;
   if (wizardMode === "overlay") return saveOverlay(prof, off);
@@ -1208,7 +1210,7 @@ async function saveOverlay(prof, off) {
     const noRace = ["fitness", "ftp"].includes(prof.goal.distance);
     const settings = { goal: { distance: prof.goal.distance, race_name: noRace ? "" : prof.goal.name || base.goal?.race_name, race_date: noRace ? "" : prof.goal.date, target_time: noRace ? "" : prof.goal.target, ...(prof.goal.wkg ? { ftp_wkg: prof.goal.wkg } : {}) },
       availability: prof.availability, sports: { bike: prof.bike, run: prof.focus !== "bikeonly" }, strength: { enabled: prof.strength !== "off", ...(prof.strength !== "off" ? { equipment: prof.strength } : {}) },
-      plan: { focus: prof.focus === "bikeonly" ? "bike" : prof.focus || "run", intensity: prof.intensity === "high" ? "high" : "standard", volume_scale: prof.volume, ...(prof.hardmax ? { hard_sessions_max: prof.hardmax } : {}) }, model: { readiness_floor: prof.caution },
+      plan: { focus: prof.focus === "bikeonly" ? "bike" : prof.focus || "run", intensity: prof.intensity === "high" ? "high" : "standard", volume_scale: prof.volume, weekly_hours_max: prof.weekly || 0, ...(prof.hardmax ? { hard_sessions_max: prof.hardmax } : {}) }, model: { readiness_floor: prof.caution },
       overrides: [...prevOver.filter((o) => String(o.to || o.from) >= iso(today)), ...(off ? [off] : [])],
       ...(prof.fixed ? { fixed: { [prof.fixed.day]: { kind: "social", name: prof.fixed.name || "Easy run", minutes: prof.fixed.minutes } } } : {}) };
     const overlay = { updated_at: new Date().toISOString(), settings };

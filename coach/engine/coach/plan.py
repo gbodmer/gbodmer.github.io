@@ -91,6 +91,7 @@ def plan_week(monday: dt.date, cfg: dict, paces: Paces) -> list[Session]:
     _apply_wishes(out, cfg, paces, phase, weeks_out)
     _no_bike_days(out, monday, cfg, paces, phase)
     _add_strength(out, cfg, paces, phase, weeks_out, race)
+    _fit_week(out, cfg, paces, phase, weeks_out)
     return out
 
 
@@ -240,6 +241,62 @@ def _apply_wishes(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks
                     nxt = out[i + 1]
                     out[i + 1] = make(i + 1, DOWNGRADE.get(nxt.kind, "easy"), nxt)
                     out[i + 1].notes.append("Eased because you chose intervals the day before.")
+
+
+def _fit_week(out: list[Session], cfg: dict, paces: Paces, phase: str, weeks_out: int = 0) -> None:
+    """Keep the whole week (training and strength) inside the hours you set.
+    Time is taken where it costs the least fitness: easy sessions first, then
+    the long ride, the extra session and strength, then the long run, and the
+    quality sessions last. Their hard parts are what a short week lives on."""
+    hours = cfg.get("plan", {}).get("weekly_hours_max")
+    if not hours or phase == "post" or any(s.kind == "race" for s in out):
+        return
+    easy_week = phase in ("base", "build", "peak") and weeks_out % 4 == 3
+    budget = int(hours * 60 * (0.75 if easy_week else 1))     # every fourth week is an easier one: three quarters of the limit
+    over = lambda: sum(s.total_minutes for s in out) - budget
+    if over() <= 0:
+        return
+    focus, dist = focus_of(cfg), cfg["goal"].get("distance", "marathon")
+    long_floor = {"marathon": 120, "half": 100}.get(dist, 75) if focus == "run" else {"marathon": 105, "half": 90}.get(dist, 75)
+    note = f"Shortened to keep the week inside your {hours:g} h."
+    free = lambda s: not (s.fixed or s.kind in ("rest", "race") or day_adjust(cfg, s.date).get("minutes") is not None)
+
+    def shrink(pick, floor: int) -> None:
+        for i, s in enumerate(out):
+            if over() <= 0:
+                return
+            if not free(s) or not pick(s) or s.minutes <= floor:
+                continue
+            new = render(Session(s.date, s.kind, max(floor, s.minutes - over()), mp_minutes=s.mp_minutes, level=s.level, bonus=s.bonus,
+                                 variant=s.variant, scale=s.scale), paces, phase)
+            new.notes += [n for n in s.notes if n not in new.notes and not n.startswith("Benefit")] + [note]
+            new.extra = s.extra
+            out[i] = new
+
+    def strength(minutes: int) -> None:
+        for s in out:
+            if over() > 0 and s.extra and s.extra.minutes > minutes:
+                if minutes:
+                    s.extra = render(Session(s.date, s.extra.kind, minutes, equipment=s.extra.equipment), paces, phase)
+                    s.extra.notes.append(note)
+                else:
+                    s.extra = None
+
+    easy = lambda s: s.kind in EASYISH
+    shrink(easy, 30)
+    shrink(lambda s: s.kind == "ride_long", 75)
+    shrink(lambda s: s.bonus and s.hard, 40)
+    strength(15)
+    shrink(lambda s: s.kind == "ride_long", 60)
+    shrink(lambda s: s.kind in LONGS, long_floor)
+    shrink(lambda s: s.hard and not s.bonus and s.kind not in LONGS, 50)
+    for i, s in enumerate(out):                     # still too much: the extra session goes, then easy sessions
+        if over() > 0 and free(s) and s.bonus:
+            out[i] = render(Session(s.date, "rest", 0), paces, phase)
+            out[i].notes.append(f"The extra session is left out to keep the week inside your {hours:g} h.")
+    shrink(easy, 20)
+    strength(0)
+    shrink(lambda s: s.kind in LONGS, 75)
 
 
 def key_sessions(week: list[Session], long_race: bool = True) -> dict:

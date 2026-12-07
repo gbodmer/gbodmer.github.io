@@ -216,3 +216,5 @@ svg { max-width: 100%; }
 .sheet-h { margin: 2px 0 6px; }
 .sheet-go { margin-top: 18px; }
 @media (max-width: 360px) { .datein { font-size: 14px; padding: 10px 6px; } }
+
+.weekhours { margin: -4px 2px 10px; }

@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <main id="app">
@@ -70,6 +70,7 @@
       </div>
       <div class="section-title">Fine tuning</div>
       <div class="group">
+        <label>Hours per week, at most<input name="weekly" type="number" inputmode="decimal" min="3" max="25" step="0.5" placeholder="no limit"></label>
         <label>Training volume<select name="volume"><option value="0.7">30% less</option><option value="0.85">15% less</option><option value="1">Normal</option><option value="1.15">15% more</option><option value="1.3">30% more</option></select></label>
         <label>Hard sessions per week<select name="hardmax"><option value="">Coach decides</option><option value="2">At most 2</option><option value="3">At most 3</option><option value="4">At most 4</option></select></label>
         <label>When I'm tired<select name="caution"><option value="-0.7">Back off early</option><option value="-1">Normal</option><option value="-1.3">Let me push</option></select></label>
@@ -124,6 +125,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

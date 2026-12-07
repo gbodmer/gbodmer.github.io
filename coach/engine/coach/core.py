@@ -555,6 +555,8 @@ def build(cfg: dict, data: dict, today: dt.date, model_factory=None, live: bool 
             "levels": cfg.get("_levels") or {}, "outline": outline(cfg, paces, today),
             # the settings this plan was built with (no secrets), so the phone app can replan with the same ones
             "hrv": hrv, "strain": strain, "mind": mind, "overload": overload,
+            "week_hours": {"planned": round(sum(s.total_minutes for s in plan_week(today - dt.timedelta(days=today.weekday()), cfg, paces)) / 60, 1),
+                           "max": cfg.get("plan", {}).get("weekly_hours_max")},
             # did last night's sleep or HRV already arrive when this plan was made? (if not, a later run or the app redoes it)
             "night_data": any(r.get("id") == today.isoformat() and (r.get("sleepSecs") or r.get("hrv")) for r in wellness), "config_changed_at": cfg.get("_config_changed_at"), "cfg": jsonable(cfg), "settings_from": cfg.get("_settings_from", "config.toml"),
             "hr_caps": {"easy": paces.hr_cap(0.88), "long": paces.hr_cap(0.89), "recovery": paces.hr_cap(0.81)} if paces.lthr else None}
