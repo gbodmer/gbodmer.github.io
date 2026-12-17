@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guy Bodmer · Robotics &amp; Biomedical Engineer</title>
@@ -18,6 +18,7 @@
 <body>
 
 <!-- ============ Top bar ============ -->
+<div class="progress" aria-hidden="true"></div>
 <header class="topbar">
   <a class="tb-name" href="#top">Guy Bodmer</a>
   <nav aria-label="Sections">
@@ -27,58 +28,18 @@
 
 <main id="top">
 
-  <!-- ============ Hero + Voliro skating payload (scroll-driven 3D) ============ -->
-  <section class="story full" id="voliro" aria-label="Guy Bodmer, robotics engineer intern at Voliro, and the skating payload he designed">
-    <div class="stage">
-      <canvas id="payload3d" aria-hidden="true"></canvas>
-      <div class="labels" id="payloadLabels" aria-hidden="true"></div>
-
-      <div class="step hero" data-from="0" data-to=".14">
-        <p class="eyebrow">Robotics engineer · Zürich</p>
-        <h1>Guy<br>Bodmer</h1>
-        <p class="lead">I build hardware that flies up to steel and touches it.</p>
-        <p class="now"><span class="dot"></span><span>Currently Robotics Engineer Intern, hardware, at <b>Voliro</b></span></p>
-      </div>
-
-      <div class="step" data-from=".15" data-to=".29">
-        <p class="eyebrow">Now · since September 2026</p>
-        <h2>Robotics Engineer Intern at Voliro.</h2>
-        <p>Hardware focus. Voliro builds the Voliro T, an omnidirectional drone with tiltable rotors that presses sensors against wind turbines, tanks and chimneys to inspect them. I design the payloads it carries.</p>
-      </div>
-
-      <div class="step center" data-from=".31" data-to=".59">
-        <p class="eyebrow">Exploded view</p>
-        <h2>The skating payload.</h2>
-        <p>A rolling EMAT payload I designed for the Voliro T. Every part has one job.</p>
-        <p class="chips mob-parts"><i>Interface</i><i>Carbon boom</i><i>Actuator</i><i>Linear rails</i><i>Spring</i><i>SLS carriage</i><i>EMAT probe</i><i>Optical encoder</i><i>SLS wheels</i></p>
-      </div>
-
-      <div class="step" data-from=".63" data-to=".71">
-        <p class="eyebrow">CAD to flight hardware</p>
-        <h2>Designed, printed, built, flown.</h2>
-        <p>Carbon, SLS-printed nylon and steel, put together in the workshop and tested on the drone.</p>
-      </div>
-
-      <div class="step" data-from=".74" data-to="1.01">
-        <p class="eyebrow">Between the dots</p>
-        <h2>It skates across steel.</h2>
-        <p>Single point readings can miss the worst corrosion. Rolling over the surface, the payload maps wall thickness continuously and without couplant, so the same drone becomes a corrosion-mapping tool.</p>
-        <p class="legend">thinner <i></i> sound wall · illustration</p>
-      </div>
-
-      <a class="scrollcue" href="#about" aria-label="Skip to About">Scroll</a>
-    </div>
-  </section>
-
-  <!-- ============ Profile ============ -->
-  <section class="profile reveal">
-    <img class="avatar" src="img/guy.jpg" width="128" height="128" alt="Guy Bodmer smiling at the Porsche Museum">
-    <p class="pname">Guy Bodmer</p>
-    <p class="role">Robotics Engineer Intern · Hardware</p>
-    <p class="sub">at <b>Voliro</b> · MSc Mechanical Engineering, <b>ETH Zürich</b></p>
-    <p class="loc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>Zürich, Switzerland</p>
-
-    <div class="actions">
+  <!-- ============ Hero: profile ============ -->
+  <section class="hero full" data-pin>
+    <div class="pin">
+      <div class="floor" aria-hidden="true"></div>
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Zürich, Switzerland</p>
+          <h1><span>Guy</span> <span>Bodmer</span></h1>
+          <p class="role">Robotics &amp; Biomedical Engineer</p>
+          <p class="sub">Robotics Engineer Intern at <b>Voliro</b> · MSc Mechanical Engineering, <b>ETH Zürich</b></p>
+          <p class="now"><span class="dot"></span><span>Now: building hardware for flying robots at <b>Voliro</b></span></p>
+          <div class="actions">
       <a class="action" href="https://www.linkedin.com/in/guy-bodmer-a0761022a" target="_blank" rel="noopener noreferrer">
         <span class="ic" style="--c:#0a66c2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.8v1.5h.06c.53-1 1.83-1.8 3.76-1.8 4 0 4.88 2.4 4.88 5.6v5.7h-4v-5.05c0-1.2 0-2.75-1.7-2.75-1.72 0-1.98 1.3-1.98 2.65v5.15h-4v-11Z"/></svg></span>
         <span>LinkedIn</span></a>
@@ -89,19 +50,50 @@
         <span class="ic" style="--c:#1d1d1f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></span>
         <span>GitHub</span></a>
     </div>
+        </div>
+        <div class="portrait" aria-hidden="false">
+          <div class="p-card">
+            <img src="img/guy.jpg" width="480" height="480" alt="Guy Bodmer smiling at the Porsche Museum">
+            <span class="p-chip c1">ETH Zürich</span>
+            <span class="p-chip c2">Voliro</span>
+            <span class="p-chip c3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>Zürich, Switzerland</span>
+          </div>
+        </div>
+      </div>
+      <a class="scrollcue" href="#voliro">Scroll</a>
+    </div>
+  </section>
+
+  <!-- ============ Voliro: ice skate end effector + film ============ -->
+  <section class="film full" id="voliro" data-pin>
+    <div class="pin">
+      <svg class="trace" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1" d="M-40 520 C 180 300, 420 660, 600 420 S 900 120, 1010 330 S 760 640, 600 420 S 300 60, 120 210 S 420 560, 1260 180"/></svg>
+      <div class="film-copy">
+        <p class="eyebrow">Voliro · 2026</p>
+        <h2>I designed the ice skate<br>a flying robot skates on.</h2>
+        <p>For Voliro's holiday film, the Voliro T went skating on the Dolder ice rink in Zürich. The end effector that puts it on the ice is my design: generated with code-to-CAD scripts in Python, checked with FEA, 3D-printed and refined over six versions.</p>
+        <p class="chips"><i>End-effector design</i><i>Code-to-CAD · Python</i><i>FEA</i><i>3D scanning</i><i>3D printing</i></p>
+      </div>
+      <div class="screen-wrap">
+        <figure class="screen">
+          <iframe src="https://www.youtube-nocookie.com/embed/xxjHLr6alC8?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=xxjHLr6alC8&amp;rel=0&amp;playsinline=1" title="Our Flying Robot Learned to Ice Skate – Happy Holidays from Voliro" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <figcaption>Film by Voliro · <a href="https://www.linkedin.com/feed/update/urn:li:activity:7538984125240614914" target="_blank" rel="noopener noreferrer">see the post on LinkedIn</a></figcaption>
+        </figure>
+      </div>
+    </div>
   </section>
 
   <!-- ============ About ============ -->
   <section id="about">
     <h2 class="group-title">About</h2>
-    <div class="group pad about reveal">
+    <div class="group pad about">
       <p class="hello">Hi, I'm Guy 👋</p>
       <p>I'm a mechanical engineer from Zürich who gets genuinely excited about two things: machines that move, and technology that helps people. That's why my studies at ETH took me into both <b>robotics</b> and <b>biomedical engineering</b>, from teaching a walking robot with reinforcement learning to bioprinting cartilage.</p>
       <p>I'm happiest when an idea leaves the screen and becomes something real. Whether it's a carbon-fibre wing spar, a 3D-printed nozzle or a soft-robotic medical device, I love the moment a prototype finally works, and I learn the most from the ones that don't. Today I work at <b>Voliro</b>, building aerial robots that inspect industrial infrastructure.</p>
       <p>I love solving puzzles and tricky problems, the harder the better, and I love learning new skills, ideally together with others: most of my favourite projects were team efforts. Serving as a medical soldier taught me to stay calm and look after people when it matters. Away from work you'll find me on a road bike in the Alps, on a long run, climbing, surfing or exploring a new corner of the world.</p>
     </div>
 
-    <div class="stats reveal">
+    <div class="stats">
       <div class="stat"><span class="num" style="--c:var(--blue)">14</span><span class="lbl">Engineering projects</span></div>
       <div class="stat"><span class="num" style="--c:#34c759">3</span><span class="lbl">Languages</span></div>
       <div class="stat"><span class="num" style="--c:#ff9500">2022</span><span class="lbl">At ETH Zürich since</span></div>
@@ -112,11 +104,11 @@
   <!-- ============ Experience ============ -->
   <section id="experience">
     <h2 class="group-title">Experience</h2>
-    <div class="group list reveal">
+    <div class="group list">
       <details class="row" open>
         <summary><span class="sq" style="--c:#007aff">V</span><span class="txt"><b>Voliro</b><small>Robotics Engineer Intern · Hardware · Zürich</small></span><span class="val">Since Sep 2026</span></summary>
         <ul><li>ETH spin-off (Autonomous Systems Lab) building omnidirectional drones with tiltable rotors for contact-based inspection of wind turbines, tanks and industrial structures.</li>
-          <li>Hardware focus: I design payloads for the Voliro T, including the <b>skating payload</b>, a rolling EMAT payload for continuous wall-thickness scans (B-scans).</li></ul>
+          <li>Hardware focus: I design payloads and end effectors for the Voliro T, including the <b>ice skate end effector</b> the drone skates on in Voliro's 2026 holiday film.</li></ul>
       </details>
       <details class="row">
         <summary><span class="sq" style="--c:#ff3b30">S</span><span class="txt"><b>Stadler US Inc.</b><small>Engineering Intern · Salt Lake City, USA</small></span><span class="val">Jan – Jul 2022</span></summary>
@@ -138,7 +130,7 @@
     </div>
 
     <h2 class="group-title">Education</h2>
-    <div class="group list reveal">
+    <div class="group list">
       <details class="row" open>
         <summary><span class="sq" style="--c:#1f407a">ETH</span><span class="txt"><b>MSc Mechanical Engineering</b><small>ETH Zürich · Robotics &amp; Biomedical Engineering</small></span><span class="val">Since 2025</span></summary>
         <ul>
@@ -160,117 +152,97 @@
     </div>
   </section>
 
-  <!-- ============ Ratchet showcase (3D) ============ -->
-  <section class="story showcase full" id="ratchet" aria-label="High-precision ratchet, rotating 3D model">
-    <div class="stage">
-      <canvas id="ratchet3d" aria-hidden="true"></canvas>
-      <div class="step" data-from="0" data-to=".22">
-        <p class="eyebrow">CAD lab · 2024</p>
-        <h2>High-precision ratchet.</h2>
-        <p>A ratcheting wrench with a smaller swing angle than the market standard, so it still works where there is barely room to move.</p>
-      </div>
-      <div class="step" data-from=".26" data-to=".84">
-        <p class="eyebrow">Taken apart</p>
-        <h2>Fine teeth, one click at a time.</h2>
-        <p>Gear, pawl, spring, cover and screws, designed in Siemens NX and checked with FEA so the teeth survive the load.</p>
-        <p class="chips"><i>Siemens NX</i><i>FEA</i><i>Mechanism design</i></p>
-      </div>
-      <div class="step" data-from=".88" data-to="1.01">
-        <p class="eyebrow">13 more projects</p>
-        <h2>From biped robots to bioprinting.</h2>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ Projects ============ -->
   <section id="projects">
-    <h2 class="group-title">Projects</h2>
+    <div class="deck" data-pin>
+    <div class="pin">
+    <div class="deck-head"><h2 class="group-title">Projects</h2><button class="deck-toggle" type="button" aria-pressed="false">Show as grid</button></div>
     <div class="cards">
-      <article class="reveal tilt card feature">
+      <article class="card feature">
         <span class="tag" style="--c:#2997ff">Voliro · 2026</span>
-        <h3>Skating EMAT payload</h3>
-        <p>Rolling payload for the Voliro T that skates an EMAT probe across steel for continuous wall-thickness scans. Carbon boom, compliant linear rails, SLS-printed carriage and wheels, optical position encoder. <a href="#voliro">See it in 3D ↑</a></p>
-        <p class="chips"><i>Payload design</i><i>SLS printing</i><i>Mechanism design</i><i>Encoders</i><i>Flight testing</i></p>
+        <h3>Ice skate end effector</h3>
+        <p>The ice skate that lets the Voliro T drone skate, used in Voliro's 2026 holiday film on the Dolder ice rink. Generated with code-to-CAD scripts in Python, checked with FEA, 3D-printed and refined over six versions. <a href="#voliro">Watch the film ↑</a></p>
+        <p class="chips"><i>End-effector design</i><i>Code-to-CAD</i><i>Python</i><i>FEA</i><i>3D scanning</i><i>3D printing</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media"><img src="media/bioprinting.jpg" width="908" height="654" alt="Heated mixing nozzle mounted in the BIO X6 bioprinter next to its temperature controller" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#af52de">Semester thesis · 2026</span>
         <h3>Cartilage bioprinting</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Developed a heatable passive mixing nozzle for in-situ bioprinting of cartilage at the Ingenuity Lab, with an Arduino-based temperature controller, validated on the BIO X6 bioprinter. Formulated several bioinks and validated them against native tissue.</p>
         <p class="chips"><i>Bioprinting</i><i>Arduino</i><i>Tissue engineering</i><i>SEM</i><i>CAD</i></p>
       </article>
-      <article class="reveal tilt card">
+      <article class="card">
         <span class="tag" style="--c:#007aff">Bachelor thesis · 2025</span>
         <h3>Markerless motion tracking</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Investigated and validated computer-vision tracking systems that analyse human movement without physical markers, at the Sensory-Motor Systems Lab.</p>
         <p class="chips"><i>Computer vision</i><i>Biomechanics</i><i>Python</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media"><video src="media/rl-biped.mp4" poster="media/rl-biped.jpg" muted loop playsinline preload="none" aria-label="Six simulated biped robots walking with the learned policy in MuJoCo"></video></figure>
         <span class="tag" style="--c:#ff3b30">Robot learning · 2026</span>
         <h3>Deep RL for a walking biped</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Trained a 12-DoF biped robot with PPO in Isaac Gym to imitate a walking motion: reward design, phase variable, deployment-ready observations and domain randomisation (friction, mass, pushes), then transferred the policy Sim2Sim to MuJoCo.</p>
         <p class="chips"><i>RL · PPO</i><i>Isaac Gym</i><i>MuJoCo</i><i>Sim2Sim</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media"><video src="media/locomotion.mp4" poster="media/locomotion.jpg" muted loop playsinline preload="none" aria-label="Simulated biped robot walking and doing a backflip, generated with trajectory optimisation"></video></figure>
         <span class="tag" style="--c:#5ac8fa">Legged robots · 2026</span>
         <h3>Locomotion &amp; trajectory optimisation</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Kinematic walking controllers for quadruped and hexapod robots (trajectory planning and inverse kinematics), and trajectory optimisation for a biped from inverted-pendulum to single-rigid-body models, walking and jumping.</p>
         <p class="chips"><i>C++</i><i>Inverse kinematics</i><i>LIP · SRB</i><i>MuJoCo</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media" style="aspect-ratio: 1 / 1"><video src="media/pathplanning.mp4" poster="media/pathplanning.jpg" muted loop playsinline preload="none" aria-label="Multi-robot path planning simulation with robots, obstacles and goals"></video></figure>
         <span class="tag" style="--c:#5856d6">Motion planning · 2025</span>
         <h3>Spacecraft trajectory optimisation</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Cost-function-based trajectory planning for a spacecraft among planets using successive convexification (SCvx), with collision-avoidance constraints. Plus multi-robot planning with A* and decision making with MDPs.</p>
         <p class="chips"><i>SCvx</i><i>CVXPY</i><i>A*</i><i>MDPs</i></p>
       </article>
-      <article class="reveal tilt card">
+      <article class="card">
         <span class="tag" style="--c:#ff2d55">Mobile health · 2025</span>
         <h3>Vital signs from wearables</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Estimated heart rate from PPG signals and breathing rate from wearable sensor data, combining biosignal processing with a trained neural network.</p>
         <p class="chips"><i>Biosignals</i><i>Python</i><i>Neural networks</i></p>
       </article>
-      <article class="reveal tilt card">
+      <article class="card">
         <span class="tag" style="--c:#bf5af2">Medical technology · 2026</span>
         <h3>Soft-robotic speculum</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">6.0</span>
         <p>Team project redesigning today's gynaecological speculum with soft robotics: a design that expands gently using pneumatic pressure, aimed at patient groups that are underrepresented in medical device design.</p>
         <p class="chips"><i>Soft robotics</i><i>Pneumatic actuation</i><i>Medical device design</i><i>Teamwork</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media"><img src="media/seeder.jpg" width="1000" height="626" alt="Prototype of the low-cost precision seeder with aluminium frame, 3D-printed joints and seed box" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#34c759">Product development · 2025</span>
         <h3>Precision seeder</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.25</span>
         <p>Designed and built a robust, low-cost precision seeder for low-infrastructure regions, using off-the-shelf parts for easy maintenance.</p>
         <p class="chips"><i>User-centred design</i><i>Prototyping</i><i>3D printing</i></p>
       </article>
-      <article class="reveal tilt card">
+      <article class="card">
         <span class="tag" style="--c:#ff9500">Structures lab · 2024</span>
         <h3>Carbon-fibre wing spar</h3>
         <p>Optimised a thermoplastic carbon-fibre aircraft wing spar for weight and bending load to failure, then manufactured it and tested it to destruction.</p>
         <p class="chips"><i>FEM</i><i>Composites</i><i>Testing</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media"><img src="media/ratchet.jpg" width="630" height="488" alt="FEA stress plot of the ratchet gear teeth under load" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#ff2d55">CAD lab · 2024</span>
         <h3>High-precision ratchet</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Designed and validated a ratcheting wrench with a smaller swing angle than market standards.</p>
         <p class="chips"><i>Siemens NX</i><i>FEA</i><i>Mechanism design</i></p>
       </article>
-      <article class="reveal tilt card">
+      <article class="card">
         <span class="tag" style="--c:#00c7be">Stochastics &amp; ML course · 2023–24</span>
         <h3>U-Net feature recognition</h3>
         <p>Programmed and trained a U-Net neural network to recognise specific objects in image datasets.</p>
         <p class="chips"><i>Deep learning</i><i>Computer vision</i><i>Python</i></p>
       </article>
-      <article class="reveal tilt card">
+      <article class="card">
         <span class="tag" style="--c:#64d2ff">Web · 2026</span>
         <h3>Interactive study guide</h3>
         <p>Built a React web app as an interactive study guide for the Computational Models of Motion course, covering lectures from kinematics to reinforcement learning.</p>
         <p class="chips"><i>React</i><i>Vite</i><i>JavaScript</i></p>
       </article>
-      <article class="reveal tilt card has-media">
+      <article class="card has-media">
         <figure class="media"><video src="media/sorting-robot.mp4" poster="media/sorting-robot.jpg" muted loop playsinline preload="none" aria-label="Autonomous sorting robot following its line track"></video></figure>
         <span class="tag" style="--c:#a2845e">Innovation project · 2022–23</span>
         <h3>Autonomous sorting robot</h3>
@@ -278,12 +250,14 @@
         <p class="chips"><i>Mechatronics</i><i>Arduino / C++</i><i>3D printing</i></p>
       </article>
     </div>
+    </div>
+    </div>
   </section>
 
   <!-- ============ Skills ============ -->
   <section id="skills">
     <h2 class="group-title">Skills</h2>
-    <div class="group skills reveal">
+    <div class="group skills">
       <div class="skill-row"><h3>Robot learning &amp; simulation</h3><p class="chips"><i>Reinforcement learning (PPO)</i><i>Reward design</i><i>Motion imitation</i><i>Domain randomisation</i><i>Sim2Sim transfer</i><i>MuJoCo</i><i>Isaac Gym</i><i>Cloud GPU training (AWS)</i></p></div>
       <div class="skill-row"><h3>Planning &amp; optimisation</h3><p class="chips"><i>Cost-function-based path planning</i><i>Trajectory optimisation</i><i>Successive convexification (SCvx)</i><i>Convex optimisation (CVXPY)</i><i>Graph search (A*)</i><i>MDPs · value &amp; policy iteration</i><i>Collision checking</i><i>Multi-robot planning</i></p></div>
       <div class="skill-row"><h3>Robotics &amp; control</h3><p class="chips"><i>Legged locomotion</i><i>Kinematics &amp; inverse kinematics</i><i>Jacobians</i><i>Inverted-pendulum models (LIP, VHIP)</i><i>Single-rigid-body dynamics</i><i>PD control</i><i>Control systems</i><i>Computer vision</i><i>Motion tracking</i><i>Mechatronics</i><i>Arduino</i></p></div>
@@ -301,8 +275,10 @@
 
   <!-- ============ Sport ============ -->
   <section id="sport">
+    <div class="ringstage" data-pin>
+    <div class="pin">
     <h2 class="group-title">Sport</h2>
-    <div class="gallery reveal">
+    <div class="ring-view"><div class="gallery">
       <figure><video src="media/sport/stelvio-climb.mp4" poster="media/sport/stelvio-climb.jpg" muted loop playsinline preload="none" aria-label="Climbing the Stelvio pass on a road bike"></video><figcaption>Climbing the Stelvio</figcaption></figure>
       <figure><video src="media/sport/alpine.mp4" poster="media/sport/alpine.jpg" muted loop playsinline preload="none" aria-label="Road cycling up an alpine pass"></video><figcaption>Alpine rides</figcaption></figure>
       <figure><video src="media/sport/village.mp4" poster="media/sport/village.jpg" muted loop playsinline preload="none" aria-label="Riding through a mountain village"></video><figcaption>Through mountain villages</figcaption></figure>
@@ -312,14 +288,17 @@
       <figure><video src="media/sport/ski-carve.mp4" poster="media/sport/ski-carve.jpg" muted loop playsinline preload="none" aria-label="Skiing below a gondola"></video><figcaption>Carving</figcaption></figure>
       <figure><video src="media/sport/ski-mountain.mp4" poster="media/sport/ski-mountain.jpg" muted loop playsinline preload="none" aria-label="Skiing in the mountains"></video><figcaption>Back on the slopes</figcaption></figure>
       <figure><video src="media/sport/ski-sun.mp4" poster="media/sport/ski-sun.jpg" muted loop playsinline preload="none" aria-label="Skier on a sunny slope"></video><figcaption>Winter light</figcaption></figure>
+    </div></div>
+    <p class="ring-cap" aria-hidden="true"></p>
     </div>
-    <div class="stats rings reveal">
+    </div>
+    <div class="stats rings">
       <div class="stat"><span class="num" style="--c:#ff9500">5,000<small>km</small></span><span class="lbl">Cycled in 2026</span></div>
       <div class="stat"><span class="num" style="--c:#34c759">800<small>km</small></span><span class="lbl">Run in 2026</span></div>
       <div class="stat"><span class="num" style="--c:#ff2d55">53.9<small>km</small></span><span class="lbl">Longest run (ultra)</span></div>
       <div class="stat"><span class="num" style="--c:#007aff">2</span><span class="lbl">Marathons</span></div>
     </div>
-    <div class="group list reveal">
+    <div class="group list">
       <div class="row"><summary><span class="sq" style="--c:#ff9500">🚴</span><span class="txt"><b>Road cycling</b><small>Alpine passes, long rides · Alpenbrevet Gold 2026</small></span></summary></div>
       <div class="row"><summary><span class="sq" style="--c:#34c759">🏃</span><span class="txt"><b>Running</b><small>Marathons and a 53.9 km ultra</small></span></summary></div>
       <div class="row"><summary><span class="sq" style="--c:#007aff">⛷️</span><span class="txt"><b>Skiing</b><small>Skiclub Albis, age 10 – 16</small></span></summary></div>
@@ -336,7 +315,7 @@
     </div>
     <!--/TRAVELMAP-->
     <h2 class="group-title">Passions</h2>
-    <div class="group list reveal">
+    <div class="group list">
       <div class="row"><summary><span class="sq" style="--c:#5856d6">🌍</span><span class="txt"><b>Travelling the world</b><small>Exploring new places and cultures</small></span></summary></div>
       <div class="row"><summary><span class="sq" style="--c:#34c759">🧩</span><span class="txt"><b>Solving puzzles &amp; problems</b><small>The trickier, the better</small></span></summary></div>
       <div class="row"><summary><span class="sq" style="--c:#ffcc00">💡</span><span class="txt"><b>Learning new skills</b><small>From bioprinting to web development, I love picking up something new</small></span></summary></div>
@@ -364,7 +343,7 @@
     </div>
   </section>
 
-  <footer>© <span id="y">2026</span> Guy Bodmer · HTML, CSS &amp; three.js on GitHub Pages</footer>
+  <footer>© <span id="y">2026</span> Guy Bodmer · Plain HTML, CSS &amp; JavaScript on GitHub Pages</footer>
 </main>
 
 <!-- ============ Tab bar (phones) ============ -->
@@ -377,6 +356,5 @@
 </nav>
 
 <script src="main.js"></script>
-<script type="module" src="js/scene.js"></script>
 </body>
 </html>

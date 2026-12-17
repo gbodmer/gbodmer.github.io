@@ -13,15 +13,9 @@ To preview locally, open `index.html` in a browser, or use the **Live Server** e
 
 To publish changes: commit and push to `main`. GitHub Pages updates the site within a minute or two.
 
-## 3D scenes
+## 3D scrolling
 
-- `landing.css` – the dark product-page layer, scroll stages and animations
-- `src/scene.js` – the three.js scenes (skating payload, ratchet), modelled in code
-- `js/scene.js` – the bundled, minified file the page loads (three.js is bundled in, so the page needs no CDN)
+- `landing.css` – the dark look and every scroll-driven 3D effect (hero, film screen, project deck, sport ring)
+- `main.js` – measures the scroll position and hands it to the CSS as numbers (`--s`, `--p`); no libraries, nothing to build
 
-After editing `src/scene.js`, rebuild the bundle:
-
-```
-npm i three esbuild
-npx esbuild src/scene.js --bundle --minify --format=esm --outfile=js/scene.js
-```
+With JavaScript off or "reduce motion" on, the page falls back to a plain static layout.
