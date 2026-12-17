@@ -27,10 +27,6 @@ function setFilter(f) {
 }
 $$('[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter)));
 
-// the 3D model is a big file: fetch it only when its section is getting close
-const skate = document.getElementById('skate');
-if (skate) { const lo = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { lo.disconnect(); import('./js/scene.js').catch(() => skate.classList.add('no-webgl')); } }, { rootMargin: '1800px' }); lo.observe(skate); }
-
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ringStage = document.querySelector('.ringstage'), ring = ringStage.querySelector('.gallery');
 const panels = $$('figure', ring), ringCap = ringStage.querySelector('.ring-cap');
@@ -51,7 +47,6 @@ if (!reduce) {
   mark('.tool', 'pop', 70);
   mark('.kicker, .allskills > summary', 'title');
   mark('.travel', 'map');
-  mark('.film .screen', 'screen');
   const items = $$('[data-fx]').map(el => ({ el, top: 0, d: +el.dataset.d, last: -1 }));
   const pins = $$('[data-pin]').map(el => ({ el, top: 0, h: 0, last: -1 }));
 

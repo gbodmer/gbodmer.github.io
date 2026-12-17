@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guy Bodmer · Robotics &amp; Biomedical Engineer · I build robots</title>
-  <meta name="description" content="Guy Bodmer builds robots, hardware and software: the mechanical design, the code that makes it move and the tests that prove it works. MSc Mechanical Engineering at ETH Zürich, Robotics Engineer Intern at Voliro. 14 engineering projects, from a drone that ice skates to bioprinted cartilage.">
+  <meta name="description" content="Guy Bodmer builds robots, hardware and software: the mechanical design, the code that makes it move and the tests that prove it works. MSc Mechanical Engineering at ETH Zürich, Robotics Engineer Intern at Voliro. 14 engineering projects, from a walking biped robot to bioprinted cartilage.">
   <link rel="canonical" href="https://gbodmer.github.io/">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://gbodmer.github.io/">
   <meta property="og:title" content="Guy Bodmer · I build robots">
-  <meta property="og:description" content="Robotics &amp; biomedical engineer, hardware and software. ETH Zürich MSc, robotics at Voliro. 14 projects, from a drone that ice skates to bioprinted cartilage.">
+  <meta property="og:description" content="Robotics &amp; biomedical engineer, hardware and software. ETH Zürich MSc, robotics at Voliro. 14 projects, from a walking biped robot to bioprinted cartilage.">
   <meta property="og:image" content="https://gbodmer.github.io/img/share.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -86,7 +86,7 @@
         <span class="p-num">01</span>
         <h3>Design the mechanics</h3>
         <p>Mechanisms and structures from a blank CAD file to drawings: sized by calculation, checked with FEA, designed so they can be made.</p>
-        <p class="proof"><b>Proof</b> Ice-skateable payload for a drone at Voliro, modelled and FEA-checked solo in one day · ratchet with a smaller swing angle than the market standard (5.75 / 6) · low-cost precision seeder</p>
+        <p class="proof"><b>Proof</b> Ratchet with a smaller swing angle than the market standard (5.75 / 6) · low-cost precision seeder · heated mixing nozzle for a bioprinter</p>
         <p class="chips"><i>SolidWorks</i><i>Siemens NX</i><i>CATIA</i><i>FEA</i></p>
         <a class="p-link" href="#projects" data-filter="mech">See the mechanical projects</a>
       </article>
@@ -94,7 +94,7 @@
         <span class="p-num">02</span>
         <h3>Write the software</h3>
         <p>The code that makes a robot move and see: controllers, learned policies, motion planning and computer vision, tested in simulation before anything moves.</p>
-        <p class="proof"><b>Proof</b> 12-DoF biped trained to walk with reinforcement learning and transferred from Isaac Gym to MuJoCo · trajectory optimisation for a spacecraft (5.75 / 6) · a payload generated entirely from Python scripts</p>
+        <p class="proof"><b>Proof</b> 12-DoF biped trained to walk with reinforcement learning and transferred from Isaac Gym to MuJoCo · trajectory optimisation for a spacecraft (5.75 / 6) · U-Net trained to recognise objects in images</p>
         <p class="chips"><i>Python</i><i>C++</i><i>PyTorch</i><i>RL · PPO</i><i>MuJoCo</i></p>
         <a class="p-link" href="#projects" data-filter="soft">See the software projects</a>
       </article>
@@ -143,7 +143,7 @@
         <summary><span class="sq" style="--c:#007aff">V</span><span class="txt"><b>Voliro</b><small>Robotics Engineer Intern · Zürich</small></span><span class="val">Since Sep 2026</span></summary>
         <ul><li>ETH spin-off (Autonomous Systems Lab) building omnidirectional drones with tiltable rotors for contact-based inspection of wind turbines, tanks and industrial structures.</li>
           <li><b>What I do:</b> I build payloads and end effectors for the Voliro T, the parts that put a sensor or a tool in contact with the structure: the mechanical design and the code around it.</li>
-          <li><b>Example:</b> the <b>ice-skateable payload</b> the drone skates on in Voliro's 2026 holiday film, a single-day solo project: 3D scan of the skate, generative modelling in code, FEA, 3D print.</li>
+          <li><b>One-day project:</b> the <b>ice-skateable payload</b> the drone skates on in Voliro's 2026 holiday film, done solo in a single day.</li>
           <li><b>Tools:</b> SolidWorks · Python · FEA · 3D scanning · 3D printing</li></ul>
       </details>
       <details class="row">
@@ -195,13 +195,6 @@
     <div class="deck-head"><h2 class="group-title">Projects</h2><button class="deck-toggle" type="button" aria-pressed="false">Show as grid</button></div>
     <div class="filters" role="group" aria-label="Filter projects by field"><button type="button" data-filter="all" class="on">All <b>14</b></button><button type="button" data-filter="mech">Mechanical design <b>7</b></button><button type="button" data-filter="robot">Robotics <b>5</b></button><button type="button" data-filter="bio">Biomedical <b>4</b></button><button type="button" data-filter="soft">Software &amp; AI <b>7</b></button></div>
     <div class="cards">
-      <article data-cat="mech robot" class="card has-media">
-        <figure class="media"><img src="media/ice-skate.jpg" width="1224" height="690" alt="The Voliro T drone balancing on the ice skate payload on an ice rink at night" loading="lazy" decoding="async"><figcaption class="credit">Still from Voliro's holiday film</figcaption></figure>
-        <span class="tag" style="--c:#2997ff">Voliro · 2026 · one day, solo</span>
-        <h3>Ice-skateable payload</h3>
-        <p>Single-day solo project: FEA and generative, simulation-driven modelling of a payload that lets the Voliro T drone ice skate. I 3D-scanned the skate, generated the bracket in code, checked it with FEA and printed it. <a href="#skate">See it in 3D ↓</a></p>
-        <p class="chips"><i>Generative design</i><i>FEA</i><i>Code-to-CAD · Python</i><i>3D scanning</i><i>3D printing</i></p>
-      </article>
       <article data-cat="bio mech" class="card has-media">
         <figure class="media"><img src="media/bioprinting.jpg" width="908" height="654" alt="Heated mixing nozzle mounted in the BIO X6 bioprinter next to its temperature controller" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#af52de">Semester thesis · 2026</span>
@@ -236,6 +229,13 @@
         <h3>Spacecraft trajectory optimisation</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Cost-function-based trajectory planning for a spacecraft among planets using successive convexification (SCvx), with collision-avoidance constraints. Plus multi-robot planning with A* and decision making with MDPs.</p>
         <p class="chips"><i>SCvx</i><i>CVXPY</i><i>A*</i><i>MDPs</i></p>
+      </article>
+      <article data-cat="mech robot" class="card has-media">
+        <figure class="media"><img src="media/ice-skate.jpg" width="1040" height="650" alt="The Voliro T drone standing on the ice on its ice skate payload, at night" loading="lazy" decoding="async"><figcaption class="credit">Still from Voliro's holiday film</figcaption></figure>
+        <span class="tag" style="--c:#2997ff">Voliro · 2026 · one day, solo</span>
+        <h3>Ice-skateable payload</h3>
+        <p>Single-day solo project: FEA and generative, simulation-driven modelling of a payload that lets the Voliro T drone ice skate. <a href="https://www.youtube.com/watch?v=xxjHLr6alC8" target="_blank" rel="noopener noreferrer">Watch the film</a></p>
+        <p class="chips"><i>Generative design</i><i>FEA</i><i>Python</i><i>3D scanning</i><i>3D printing</i></p>
       </article>
       <article data-cat="bio soft" class="card has-media">
         <figure class="media art" style="--c:#ff2d55"><svg viewBox="0 0 320 200" aria-hidden="true"><path class="thin" d="M20 150h280M20 100h280M20 50h280"/><path class="pulse" pathLength="1" d="M10 120h44l10-8 10 8h18l8-70 10 104 9-46h22l10-8 10 8h18l8-70 10 104 9-46h22l10-8 10 8h32"/></svg></figure>
@@ -296,37 +296,6 @@
     </div>
     </div>
     </div>
-  </section>
-
-  <!-- ============ Project close-up: ice skate end effector (real geometry, simplified) ============ -->
-  <section class="model full" id="skate" aria-label="Project close-up: 3D model of the ice-skateable payload">
-    <div class="pin">
-      <canvas id="skate3d" aria-hidden="true"></canvas>
-      <div class="labels" id="skateLabels" aria-hidden="true"></div>
-
-      <div class="step" data-from="0" data-to=".3">
-        <p class="eyebrow">Project close-up · one day, solo</p>
-        <h2>An ice-skateable payload.</h2>
-        <p>Single-day solo project at Voliro: FEA and generative, simulation-driven modelling of the part that lets the Voliro T drone ice skate.</p>
-      </div>
-      <div class="step" data-from=".34" data-to=".74">
-        <p class="eyebrow">Exploded view</p>
-        <h2>What it's made of.</h2>
-        <p>The blade comes from a regular ice skate. Everything in white is a single printed part.</p>
-      </div>
-      <div class="step" data-from=".8" data-to="1.01">
-        <p class="eyebrow">Checked in simulation</p>
-        <h2>Light where it can be, stiff where it must be.</h2>
-        <p>The holes are where the simulation found no load. In FEA the part takes 100 N at a 35° tilt from any direction with a safety factor of 2.7.</p>
-      </div>
-    </div>
-  </section>
-  <section class="film" aria-label="Film: the drone on the ice">
-    <h2 class="group-title">And here it is on the ice</h2>
-    <figure class="screen">
-      <iframe src="https://www.youtube-nocookie.com/embed/xxjHLr6alC8?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=xxjHLr6alC8&amp;rel=0&amp;playsinline=1" title="Our Flying Robot Learned to Ice Skate – Happy Holidays from Voliro" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      <figcaption>Film by Voliro · <a href="https://www.linkedin.com/feed/update/urn:li:activity:7538984125240614914" target="_blank" rel="noopener noreferrer">see the post on LinkedIn</a></figcaption>
-    </figure>
   </section>
 
   <!-- ============ Skills ============ -->
@@ -428,7 +397,7 @@
     </div>
   </section>
 
-  <footer>© <span id="y">2026</span> Guy Bodmer · HTML, CSS, JavaScript &amp; three.js on GitHub Pages</footer>
+  <footer>© <span id="y">2026</span> Guy Bodmer · Plain HTML, CSS &amp; JavaScript on GitHub Pages</footer>
 </main>
 
 <!-- ============ Tab bar (phones) ============ -->
