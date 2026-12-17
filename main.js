@@ -17,6 +17,20 @@ $$('main > section[id], main#top').forEach(s => io.observe(s));
 const vo = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: .4 });
 $$('.media video').forEach(v => vo.observe(v));
 
+// project filters ("Mechanical design", "Robotics", ...) and the links that set them
+let afterFilter = () => {};
+const allCards = $$('.cards .card'), filterBtns = $$('.filters button');
+function setFilter(f) {
+  allCards.forEach(c => c.classList.toggle('hide', f !== 'all' && !c.dataset.cat.split(' ').includes(f)));
+  filterBtns.forEach(b => b.classList.toggle('on', b.dataset.filter === f));
+  afterFilter();
+}
+$$('[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter)));
+
+// the 3D model is a big file: fetch it only when its section is getting close
+const skate = document.getElementById('skate');
+if (skate) { const lo = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { lo.disconnect(); import('./js/scene.js').catch(() => skate.classList.add('no-webgl')); } }, { rootMargin: '1800px' }); lo.observe(skate); }
+
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ringStage = document.querySelector('.ringstage'), ring = ringStage.querySelector('.gallery');
 const panels = $$('figure', ring), ringCap = ringStage.querySelector('.ring-cap');
@@ -33,13 +47,17 @@ if (!reduce) {
   mark('main > section > .group-title', 'title');
   mark('main > section > .group:not(.travel):not(.skills), .highlight, .skill-row', 'rise');
   mark('.stat', 'pop', 70);
+  mark('.pillar', 'rise', 60);
+  mark('.tool', 'pop', 70);
+  mark('.kicker, .allskills > summary', 'title');
   mark('.travel', 'map');
   mark('.film .screen', 'screen');
   const items = $$('[data-fx]').map(el => ({ el, top: 0, d: +el.dataset.d, last: -1 }));
   const pins = $$('[data-pin]').map(el => ({ el, top: 0, h: 0, last: -1 }));
 
   // projects deck
-  const deck = document.querySelector('.deck'), track = deck.querySelector('.cards'), cards = $$('.card', track);
+  const deck = document.querySelector('.deck'), track = deck.querySelector('.cards');
+  let cards = $$('.card', track);
   const toggle = deck.querySelector('.deck-toggle');
   const count = Object.assign(document.createElement('span'), { className: 'count' });
   toggle.before(count);
@@ -47,7 +65,7 @@ if (!reduce) {
   const setDeck = on => {
     deck.classList.toggle('on', on); deck.classList.toggle('grid', !on);
     toggle.textContent = on ? 'Show as grid' : 'Show as 3D deck'; toggle.setAttribute('aria-pressed', String(!on));
-    if (!on) { deck.style.height = ''; track.style.transform = ''; cards.forEach(c => { c.style.transform = ''; c.style.opacity = ''; }); }
+    if (!on) { deck.style.height = ''; track.style.transform = ''; allCards.forEach(c => { c.style.transform = ''; c.style.opacity = ''; }); }
     measure(); frame(true);
   };
   toggle.addEventListener('click', () => setDeck(!deck.classList.contains('on')));
@@ -66,7 +84,7 @@ if (!reduce) {
       deck.style.height = '';
       travel = Math.max(0, track.scrollWidth - vw);
       centers = cards.map(c => c.offsetLeft + c.offsetWidth / 2);
-      deck.style.height = vh + travel * 1.15 + 'px';
+      deck.style.height = vh + travel + 'px';
     }
     const w = panels[0].offsetWidth;
     ring.style.setProperty('--r', Math.round(w / 2 / Math.tan(Math.PI / n) + 26) + 'px');
@@ -127,6 +145,7 @@ if (!reduce) {
   addEventListener('resize', remeasure);
   addEventListener('load', remeasure);
   new ResizeObserver(remeasure).observe(document.querySelector('main'));
+  afterFilter = () => { cards = allCards.filter(c => !c.classList.contains('hide')); allCards.forEach(c => { c.style.transform = ''; c.style.opacity = ''; }); measure(); pins.forEach(p => p.last = -1); frame(true); };
   setDeck(true);
 
   // pointer: the portrait and (in grid view) the cards tilt towards it
@@ -135,13 +154,13 @@ if (!reduce) {
       root.style.setProperty('--mx', (e.clientX / vw - .5).toFixed(3));
       root.style.setProperty('--my', (e.clientY / vh - .5).toFixed(3));
     }, { passive: true });
-    cards.forEach(c => {
+    [...allCards, ...$$('.pillar')].forEach(c => {
       c.addEventListener('pointermove', e => {
-        if (!deck.classList.contains('grid')) return;
+        if (c.classList.contains('card') && !deck.classList.contains('grid')) return;
         const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
         c.style.transform = `perspective(900px) rotateX(${(-y * 8).toFixed(2)}deg) rotateY(${(x * 10).toFixed(2)}deg) translateZ(10px)`;
       });
-      c.addEventListener('pointerleave', () => { if (deck.classList.contains('grid')) c.style.transform = ''; });
+      c.addEventListener('pointerleave', () => { if (!c.classList.contains('card') || deck.classList.contains('grid')) c.style.transform = ''; });
     });
   }
 

@@ -17,9 +17,10 @@ To publish changes: commit and push to `main`. GitHub Pages updates the site wit
 
 - `landing.css` – the dark look and every scroll-driven 3D effect (hero, project deck, sport ring, film screen)
 - `main.js` – measures the scroll position and hands it to the CSS as numbers (`--s`, `--p`); no libraries
-- `src/scene.js` – the three.js stage for the ice skate end effector (exploded view, versions)
+- `src/scene.js` – the three.js stage for the ice-skateable payload (rotating model, exploded view)
 - `js/scene.js` – the bundled file the page loads (three.js is bundled in, so the page needs no CDN)
 - `media/skate/*.bin` – simplified meshes of the real parts (16-bit positions + triangle indices)
+- `img/share.jpg` – the preview card shown when the link is shared (LinkedIn, WhatsApp, ...)
 
 After editing `src/scene.js`, rebuild the bundle:
 

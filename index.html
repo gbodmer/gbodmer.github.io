@@ -5,12 +5,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Guy Bodmer · Robotics &amp; Biomedical Engineer</title>
-  <meta name="description" content="Guy Bodmer – mechanical engineer (MSc, ETH Zürich) in robotics and biomedical engineering, Robotics Engineer Intern (hardware) at Voliro. Cyclist and marathon runner.">
+  <title>Guy Bodmer · Robotics &amp; Biomedical Engineer · hardware that moves</title>
+  <meta name="description" content="Guy Bodmer designs, builds and tests hardware for robots and medical devices. MSc Mechanical Engineering at ETH Zürich, Robotics Engineer Intern (hardware) at Voliro. 14 engineering projects, from a drone that ice skates to bioprinted cartilage.">
+  <link rel="canonical" href="https://gbodmer.github.io/">
   <meta name="theme-color" content="#000000">
-  <meta property="og:title" content="Guy Bodmer">
-  <meta property="og:description" content="Robotics & biomedical engineer · ETH Zürich · Voliro">
-  <meta property="og:image" content="img/guy.jpg">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gbodmer.github.io/">
+  <meta property="og:title" content="Guy Bodmer · I build hardware that moves">
+  <meta property="og:description" content="Robotics &amp; biomedical engineer. ETH Zürich MSc, hardware at Voliro. 14 projects, from a drone that ice skates to bioprinted cartilage.">
+  <meta property="og:image" content="https://gbodmer.github.io/img/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23007aff'/%3E%3Ctext x='32' y='43' font-family='-apple-system,Helvetica,Arial' font-size='30' font-weight='700' fill='white' text-anchor='middle'%3EGB%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="landing.css">
@@ -22,8 +28,9 @@
 <header class="topbar">
   <a class="tb-name" href="#top">Guy Bodmer</a>
   <nav aria-label="Sections">
-    <a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#sport">Sport</a>
+    <a href="#work">What I do</a><a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#sport">Sport</a>
   </nav>
+  <a class="tb-cta" href="https://www.linkedin.com/in/guy-bodmer-a0761022a" target="_blank" rel="noopener noreferrer">Let's talk</a>
 </header>
 
 <main id="top">
@@ -37,6 +44,7 @@
           <p class="eyebrow">Zürich, Switzerland</p>
           <h1><span>Guy</span> <span>Bodmer</span></h1>
           <p class="role">Robotics &amp; Biomedical Engineer</p>
+          <p class="pitch">I design, build and test hardware for robots and medical devices, from the first CAD sketch to the part on the machine.</p>
           <p class="sub">Robotics Engineer Intern at <b>Voliro</b> · MSc Mechanical Engineering, <b>ETH Zürich</b></p>
           <p class="now"><span class="dot"></span><span>Now: building hardware for flying robots at <b>Voliro</b></span></p>
           <div class="actions">
@@ -60,7 +68,52 @@
           </div>
         </div>
       </div>
-      <a class="scrollcue" href="#about">Scroll</a>
+      <a class="scrollcue" href="#work">Scroll</a>
+    </div>
+  </section>
+
+  <!-- ============ Proof strip ============ -->
+  <div class="marquee full" aria-label="In short">
+    <div class="marquee-track"><div class="marquee-set"><span>ETH Zürich · MSc Mechanical Engineering</span><span>Voliro · Robotics Engineer Intern</span><span>Stadler US · Engineering Intern</span><span>14 engineering projects</span><span>Project grades up to 6.0 / 6</span><span>SolidWorks · Siemens NX · CATIA</span><span>Python · C++ · PyTorch</span><span>German · English · French</span></div><div class="marquee-set" aria-hidden="true"><span>ETH Zürich · MSc Mechanical Engineering</span><span>Voliro · Robotics Engineer Intern</span><span>Stadler US · Engineering Intern</span><span>14 engineering projects</span><span>Project grades up to 6.0 / 6</span><span>SolidWorks · Siemens NX · CATIA</span><span>Python · C++ · PyTorch</span><span>German · English · French</span></div></div>
+  </div>
+
+  <!-- ============ What I do ============ -->
+  <section id="work">
+    <p class="eyebrow kicker">What I do</p>
+    <h2 class="group-title big">I take hardware from an idea to a tested part.</h2>
+    <div class="pillars">
+      <article class="pillar" style="--c:#2997ff">
+        <span class="p-num">01</span>
+        <h3>Design hardware</h3>
+        <p>Mechanisms and structures from a blank CAD file to drawings: sized by calculation, checked with FEA, designed so they can be made.</p>
+        <p class="proof"><b>Proof</b> Ice-skateable payload for a drone at Voliro, modelled and FEA-checked solo in one day · ratchet with a smaller swing angle than the market standard (5.75 / 6) · low-cost precision seeder</p>
+        <p class="chips"><i>SolidWorks</i><i>Siemens NX</i><i>CATIA</i><i>FEA</i></p>
+        <a class="p-link" href="#projects" data-filter="mech">See the mechanical projects</a>
+      </article>
+      <article class="pillar" style="--c:#ff453a">
+        <span class="p-num">02</span>
+        <h3>Make robots move</h3>
+        <p>Controllers and learned policies for legged robots, and motion planning for many robots at once, tested in simulation before anything moves.</p>
+        <p class="proof"><b>Proof</b> 12-DoF biped trained to walk with reinforcement learning and transferred from Isaac Gym to MuJoCo · trajectory optimisation for a spacecraft (5.75 / 6)</p>
+        <p class="chips"><i>RL · PPO</i><i>MuJoCo</i><i>C++</i><i>Python</i></p>
+        <a class="p-link" href="#projects" data-filter="robot">See the robotics projects</a>
+      </article>
+      <article class="pillar" style="--c:#bf5af2">
+        <span class="p-num">03</span>
+        <h3>Engineer for the human body</h3>
+        <p>Devices and measurements for medicine, where the user is a patient: bioprinting, soft robotics and biosignals.</p>
+        <p class="proof"><b>Proof</b> Heated mixing nozzle for bioprinting cartilage (semester thesis, 5.75 / 6) · soft-robotic speculum (6.0 / 6) · markerless motion tracking (bachelor thesis)</p>
+        <p class="chips"><i>Bioprinting</i><i>Soft robotics</i><i>Biosignals</i><i>Computer vision</i></p>
+        <a class="p-link" href="#projects" data-filter="bio">See the biomedical projects</a>
+      </article>
+      <article class="pillar" style="--c:#ff9f0a">
+        <span class="p-num">04</span>
+        <h3>Build and test it myself</h3>
+        <p>I print, laminate, solder and assemble my own prototypes, then test them until I know where they fail.</p>
+        <p class="proof"><b>Proof</b> Carbon-fibre wing spar built and tested to destruction · a complete train wagon assembled at Stadler · an autonomous sorting robot</p>
+        <p class="chips"><i>3D printing</i><i>Composites</i><i>Arduino</i><i>Lab testing</i></p>
+        <a class="p-link" href="#projects" data-filter="all">See all 14 projects</a>
+      </article>
     </div>
   </section>
 
@@ -89,7 +142,9 @@
       <details class="row" open>
         <summary><span class="sq" style="--c:#007aff">V</span><span class="txt"><b>Voliro</b><small>Robotics Engineer Intern · Hardware · Zürich</small></span><span class="val">Since Sep 2026</span></summary>
         <ul><li>ETH spin-off (Autonomous Systems Lab) building omnidirectional drones with tiltable rotors for contact-based inspection of wind turbines, tanks and industrial structures.</li>
-          <li>Hardware focus: I design payloads and end effectors for the Voliro T, including the <b>ice skate end effector</b> the drone skates on in Voliro's 2026 holiday film.</li></ul>
+          <li><b>What I do:</b> mechanical design of payloads and end effectors for the Voliro T, the parts that put a sensor or a tool in contact with the structure.</li>
+          <li><b>Example:</b> the <b>ice-skateable payload</b> the drone skates on in Voliro's 2026 holiday film, a single-day solo project: 3D scan of the skate, generative modelling in code, FEA, 3D print.</li>
+          <li><b>Tools:</b> SolidWorks · Python · FEA · 3D scanning · 3D printing</li></ul>
       </details>
       <details class="row">
         <summary><span class="sq" style="--c:#ff3b30">S</span><span class="txt"><b>Stadler US Inc.</b><small>Engineering Intern · Salt Lake City, USA</small></span><span class="val">Jan – Jul 2022</span></summary>
@@ -138,98 +193,100 @@
     <div class="deck" data-pin>
     <div class="pin">
     <div class="deck-head"><h2 class="group-title">Projects</h2><button class="deck-toggle" type="button" aria-pressed="false">Show as grid</button></div>
+    <div class="filters" role="group" aria-label="Filter projects by field"><button type="button" data-filter="all" class="on">All <b>14</b></button><button type="button" data-filter="mech">Mechanical design <b>7</b></button><button type="button" data-filter="robot">Robotics <b>5</b></button><button type="button" data-filter="bio">Biomedical <b>4</b></button><button type="button" data-filter="soft">Software &amp; AI <b>7</b></button></div>
     <div class="cards">
-      <article class="card">
-        <span class="tag" style="--c:#2997ff">Voliro · 2026</span>
-        <h3>Ice skate end effector</h3>
-        <p>The ice skate that lets the Voliro T drone skate, used in Voliro's 2026 holiday film on the Dolder ice rink. Generated with code-to-CAD scripts in Python, checked with FEA, 3D-printed and refined over six versions. <a href="#skate">See it in 3D ↓</a></p>
-        <p class="chips"><i>End-effector design</i><i>Code-to-CAD</i><i>Python</i><i>FEA</i><i>3D scanning</i><i>3D printing</i></p>
+      <article data-cat="mech robot" class="card has-media">
+        <figure class="media"><img src="media/ice-skate.jpg" width="1224" height="690" alt="The Voliro T drone balancing on the ice skate payload on an ice rink at night" loading="lazy" decoding="async"><figcaption class="credit">Still from Voliro's holiday film</figcaption></figure>
+        <span class="tag" style="--c:#2997ff">Voliro · 2026 · one day, solo</span>
+        <h3>Ice-skateable payload</h3>
+        <p>Single-day solo project: FEA and generative, simulation-driven modelling of a payload that lets the Voliro T drone ice skate. I 3D-scanned the skate, generated the bracket in code, checked it with FEA and printed it. <a href="#skate">See it in 3D ↓</a></p>
+        <p class="chips"><i>Generative design</i><i>FEA</i><i>Code-to-CAD · Python</i><i>3D scanning</i><i>3D printing</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="bio mech" class="card has-media">
         <figure class="media"><img src="media/bioprinting.jpg" width="908" height="654" alt="Heated mixing nozzle mounted in the BIO X6 bioprinter next to its temperature controller" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#af52de">Semester thesis · 2026</span>
         <h3>Cartilage bioprinting</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Developed a heatable passive mixing nozzle for in-situ bioprinting of cartilage at the Ingenuity Lab, with an Arduino-based temperature controller, validated on the BIO X6 bioprinter. Formulated several bioinks and validated them against native tissue.</p>
         <p class="chips"><i>Bioprinting</i><i>Arduino</i><i>Tissue engineering</i><i>SEM</i><i>CAD</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="bio soft" class="card has-media">
         <figure class="media art" style="--c:#007aff"><svg viewBox="0 0 320 200" aria-hidden="true"><rect class="thin dash" x="96" y="14" width="128" height="176" rx="10"/><path d="M160 52v62M160 62l-34 18-12 34M160 62l32 22 24-20M160 114l-24 34-18 34M160 114l22 36 28 24"/><circle class="ring" cx="160" cy="36" r="13"/><g class="dots"><circle cx="160" cy="62" r="5"/><circle cx="126" cy="80" r="5"/><circle cx="114" cy="114" r="5"/><circle cx="192" cy="84" r="5"/><circle cx="216" cy="64" r="5"/><circle cx="160" cy="114" r="5"/><circle cx="136" cy="148" r="5"/><circle cx="118" cy="182" r="5"/><circle cx="182" cy="150" r="5"/><circle cx="210" cy="174" r="5"/></g></svg></figure>
         <span class="tag" style="--c:#007aff">Bachelor thesis · 2025</span>
         <h3>Markerless motion tracking</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Investigated and validated computer-vision tracking systems that analyse human movement without physical markers, at the Sensory-Motor Systems Lab.</p>
         <p class="chips"><i>Computer vision</i><i>Biomechanics</i><i>Python</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="robot soft" class="card has-media">
         <figure class="media"><video src="media/rl-biped.mp4" poster="media/rl-biped.jpg" muted loop playsinline preload="none" aria-label="Six simulated biped robots walking with the learned policy in MuJoCo"></video></figure>
         <span class="tag" style="--c:#ff3b30">Robot learning · 2026</span>
         <h3>Deep RL for a walking biped</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Trained a 12-DoF biped robot with PPO in Isaac Gym to imitate a walking motion: reward design, phase variable, deployment-ready observations and domain randomisation (friction, mass, pushes), then transferred the policy Sim2Sim to MuJoCo.</p>
         <p class="chips"><i>RL · PPO</i><i>Isaac Gym</i><i>MuJoCo</i><i>Sim2Sim</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="robot soft" class="card has-media">
         <figure class="media"><video src="media/locomotion.mp4" poster="media/locomotion.jpg" muted loop playsinline preload="none" aria-label="Simulated biped robot walking and doing a backflip, generated with trajectory optimisation"></video></figure>
         <span class="tag" style="--c:#5ac8fa">Legged robots · 2026</span>
         <h3>Locomotion &amp; trajectory optimisation</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Kinematic walking controllers for quadruped and hexapod robots (trajectory planning and inverse kinematics), and trajectory optimisation for a biped from inverted-pendulum to single-rigid-body models, walking and jumping.</p>
         <p class="chips"><i>C++</i><i>Inverse kinematics</i><i>LIP · SRB</i><i>MuJoCo</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="robot soft" class="card has-media">
         <figure class="media" style="aspect-ratio: 1 / 1"><video src="media/pathplanning.mp4" poster="media/pathplanning.jpg" muted loop playsinline preload="none" aria-label="Multi-robot path planning simulation with robots, obstacles and goals"></video></figure>
         <span class="tag" style="--c:#5856d6">Motion planning · 2025</span>
         <h3>Spacecraft trajectory optimisation</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Cost-function-based trajectory planning for a spacecraft among planets using successive convexification (SCvx), with collision-avoidance constraints. Plus multi-robot planning with A* and decision making with MDPs.</p>
         <p class="chips"><i>SCvx</i><i>CVXPY</i><i>A*</i><i>MDPs</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="bio soft" class="card has-media">
         <figure class="media art" style="--c:#ff2d55"><svg viewBox="0 0 320 200" aria-hidden="true"><path class="thin" d="M20 150h280M20 100h280M20 50h280"/><path class="pulse" pathLength="1" d="M10 120h44l10-8 10 8h18l8-70 10 104 9-46h22l10-8 10 8h18l8-70 10 104 9-46h22l10-8 10 8h32"/></svg></figure>
         <span class="tag" style="--c:#ff2d55">Mobile health · 2025</span>
         <h3>Vital signs from wearables</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Estimated heart rate from PPG signals and breathing rate from wearable sensor data, combining biosignal processing with a trained neural network.</p>
         <p class="chips"><i>Biosignals</i><i>Python</i><i>Neural networks</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="bio mech" class="card has-media">
         <figure class="media art" style="--c:#bf5af2"><svg viewBox="0 0 320 200" aria-hidden="true"><g class="breathe"><rect x="118" y="58" width="84" height="84" rx="42"/></g><rect class="thin" x="92" y="32" width="136" height="136" rx="68"/><rect class="thin dash" x="66" y="6" width="188" height="188" rx="94"/><path class="thin" d="M160 100h-58m10-8-10 8 10 8M160 100h58m-10-8 10 8-10 8M160 100v-58m-8 10 8-10 8 10M160 100v58m-8-10 8 10 8-10"/></svg></figure>
         <span class="tag" style="--c:#bf5af2">Medical technology · 2026</span>
         <h3>Soft-robotic speculum</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">6.0</span>
         <p>Team project redesigning today's gynaecological speculum with soft robotics: a design that expands gently using pneumatic pressure, aimed at patient groups that are underrepresented in medical device design.</p>
         <p class="chips"><i>Soft robotics</i><i>Pneumatic actuation</i><i>Medical device design</i><i>Teamwork</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="mech" class="card has-media">
         <figure class="media"><img src="media/seeder.jpg" width="1000" height="626" alt="Prototype of the low-cost precision seeder with aluminium frame, 3D-printed joints and seed box" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#34c759">Product development · 2025</span>
         <h3>Precision seeder</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.25</span>
         <p>Designed and built a robust, low-cost precision seeder for low-infrastructure regions, using off-the-shelf parts for easy maintenance.</p>
         <p class="chips"><i>User-centred design</i><i>Prototyping</i><i>3D printing</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="mech" class="card has-media">
         <figure class="media art" style="--c:#ff9500"><svg viewBox="0 0 320 200" aria-hidden="true"><path class="thin" d="M40 40v120M40 52l-14 12M40 76l-14 12M40 100l-14 12M40 124l-14 12M40 148l-14 12"/><path class="thin dash" d="M40 92h236v16H40"/><path d="M40 92c90 0 170 12 236 46M40 108c90 0 166 12 228 44M276 138l-8 14"/><path class="load" d="M272 60v58m-9-12 9 12 9-12"/></svg></figure>
         <span class="tag" style="--c:#ff9500">Structures lab · 2024</span>
         <h3>Carbon-fibre wing spar</h3>
         <p>Optimised a thermoplastic carbon-fibre aircraft wing spar for weight and bending load to failure, then manufactured it and tested it to destruction.</p>
         <p class="chips"><i>FEM</i><i>Composites</i><i>Testing</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="mech" class="card has-media">
         <figure class="media"><img src="media/ratchet.jpg" width="630" height="488" alt="FEA stress plot of the ratchet gear teeth under load" loading="lazy" decoding="async"></figure>
         <span class="tag" style="--c:#ff2d55">CAD lab · 2024</span>
         <h3>High-precision ratchet</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.75</span>
         <p>Designed and validated a ratcheting wrench with a smaller swing angle than market standards.</p>
         <p class="chips"><i>Siemens NX</i><i>FEA</i><i>Mechanism design</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="soft" class="card has-media">
         <figure class="media art" style="--c:#00c7be"><svg viewBox="0 0 320 200" aria-hidden="true"><g class="blocks"><rect x="30" y="26" width="26" height="64" rx="4"/><rect x="82" y="62" width="26" height="52" rx="4"/><rect x="134" y="104" width="52" height="34" rx="4"/><rect x="212" y="62" width="26" height="52" rx="4"/><rect x="264" y="26" width="26" height="64" rx="4"/></g><path class="thin" d="M56 92l26 10M108 116l26 8M186 124l26-8M238 102l26-10"/><path class="thin dash" d="M60 44h200m-9-7 9 7-9 7M112 78h96m-9-7 9 7-9 7"/></svg></figure>
         <span class="tag" style="--c:#00c7be">Stochastics &amp; ML course · 2023–24</span>
         <h3>U-Net feature recognition</h3>
         <p>Programmed and trained a U-Net neural network to recognise specific objects in image datasets.</p>
         <p class="chips"><i>Deep learning</i><i>Computer vision</i><i>Python</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="soft" class="card has-media">
         <figure class="media art" style="--c:#64d2ff"><svg viewBox="0 0 320 200" aria-hidden="true"><rect x="46" y="26" width="228" height="148" rx="14"/><path class="thin" d="M46 56h228"/><g class="dots"><circle cx="66" cy="41" r="4"/><circle cx="82" cy="41" r="4"/><circle cx="98" cy="41" r="4"/></g><path class="thin" d="M68 82h70M68 104h54M68 126h62M68 148h40"/><path d="M214 78l-22 36 26 36"/><g class="dots"><circle cx="214" cy="78" r="6"/><circle cx="192" cy="114" r="6"/><circle cx="218" cy="150" r="6"/></g></svg></figure>
         <span class="tag" style="--c:#64d2ff">Web · 2026</span>
         <h3>Interactive study guide</h3>
         <p>Built a React web app as an interactive study guide for the Computational Models of Motion course, covering lectures from kinematics to reinforcement learning.</p>
         <p class="chips"><i>React</i><i>Vite</i><i>JavaScript</i></p>
       </article>
-      <article class="card has-media">
+      <article data-cat="robot mech" class="card has-media">
         <figure class="media"><video src="media/sorting-robot.mp4" poster="media/sorting-robot.jpg" muted loop playsinline preload="none" aria-label="Autonomous sorting robot following its line track"></video></figure>
         <span class="tag" style="--c:#a2845e">Innovation project · 2022–23</span>
         <h3>Autonomous sorting robot</h3>
@@ -242,45 +299,25 @@
   </section>
 
   <!-- ============ Project close-up: ice skate end effector (real geometry, simplified) ============ -->
-  <section class="model full" id="skate" aria-label="Project close-up: 3D model of the ice skate end effector">
+  <section class="model full" id="skate" aria-label="Project close-up: 3D model of the ice-skateable payload">
     <div class="pin">
       <canvas id="skate3d" aria-hidden="true"></canvas>
       <div class="labels" id="skateLabels" aria-hidden="true"></div>
 
-      <div class="step" data-from="0" data-to=".15">
-        <p class="eyebrow">Project close-up · Voliro, 2026</p>
-        <h2>The ice skate a flying robot skates on.</h2>
-        <p>For Voliro's holiday film the Voliro T drone went ice skating in Zürich. I designed the end effector that puts it on the ice: a skate blade, one 3D-printed bracket and the drone's quick-release interface.</p>
+      <div class="step" data-from="0" data-to=".3">
+        <p class="eyebrow">Project close-up · one day, solo</p>
+        <h2>An ice-skateable payload.</h2>
+        <p>Single-day solo project at Voliro: FEA and generative, simulation-driven modelling of the part that lets the Voliro T drone ice skate.</p>
       </div>
-      <div class="step" data-from=".18" data-to=".44">
+      <div class="step" data-from=".34" data-to=".74">
         <p class="eyebrow">Exploded view</p>
         <h2>What it's made of.</h2>
         <p>The blade comes from a regular ice skate. Everything in white is a single printed part.</p>
       </div>
-      <div class="step" data-from=".47" data-to=".59">
-        <p class="eyebrow">Design process</p>
-        <h2>Written in code, not drawn.</h2>
-        <p>I 3D-scanned the skate, then generated the bracket around it with Python scripts. Every version went through FEA.</p>
-      </div>
-      <div class="step" data-from=".61" data-to=".68">
-        <p class="eyebrow">Version 2</p>
-        <h2>Bridge truss.</h2>
-        <p>Straight struts between the two mounting pads and the interface.</p>
-      </div>
-      <div class="step" data-from=".69" data-to=".755">
-        <p class="eyebrow">Version 4</p>
-        <h2>Organic shell.</h2>
-        <p>One smooth shell that follows the load paths.</p>
-      </div>
-      <div class="step" data-from=".765" data-to=".865">
-        <p class="eyebrow">Version 5</p>
-        <h2>Shorter and lighter.</h2>
-        <p>The blade sits closer to the drone, and material that carries no load is cut away. In FEA it takes 100 N at a 35° tilt from any direction with a safety factor of 2.7.</p>
-      </div>
-      <div class="step" data-from=".885" data-to="1.01">
-        <p class="eyebrow">Version 6</p>
-        <h2>Inline wheels.</h2>
-        <p>The same idea for dry ground: inline skate wheels instead of a blade.</p>
+      <div class="step" data-from=".8" data-to="1.01">
+        <p class="eyebrow">Checked in simulation</p>
+        <h2>Light where it can be, stiff where it must be.</h2>
+        <p>The holes are where the simulation found no load. In FEA the part takes 100 N at a 35° tilt from any direction with a safety factor of 2.7.</p>
       </div>
     </div>
   </section>
@@ -295,7 +332,15 @@
   <!-- ============ Skills ============ -->
   <section id="skills">
     <h2 class="group-title">Skills</h2>
-    <div class="group skills">
+    <div class="toolbox">
+      <div class="tool" style="--c:#2997ff"><h3>Design</h3><p class="chips"><i>SolidWorks</i><i>Siemens NX</i><i>CATIA</i><i>Fusion 360</i><i>FEA / FEM</i><i>Mechanism design</i></p></div>
+      <div class="tool" style="--c:#ff453a"><h3>Robotics</h3><p class="chips"><i>Reinforcement learning (PPO)</i><i>MuJoCo</i><i>Isaac Gym</i><i>Trajectory optimisation</i><i>Inverse kinematics</i></p></div>
+      <div class="tool" style="--c:#30d158"><h3>Code</h3><p class="chips"><i>Python</i><i>C++</i><i>PyTorch</i><i>MATLAB</i><i>Git &amp; Linux</i></p></div>
+      <div class="tool" style="--c:#ff9f0a"><h3>Build</h3><p class="chips"><i>3D printing</i><i>Carbon-fibre manufacturing</i><i>Soldering</i><i>Arduino</i><i>Lab testing</i></p></div>
+    </div>
+    <details class="allskills">
+      <summary>All skills by area</summary>
+      <div class="group skills">
       <div class="skill-row"><h3>Robot learning &amp; simulation</h3><p class="chips"><i>Reinforcement learning (PPO)</i><i>Reward design</i><i>Motion imitation</i><i>Domain randomisation</i><i>Sim2Sim transfer</i><i>MuJoCo</i><i>Isaac Gym</i><i>Cloud GPU training (AWS)</i></p></div>
       <div class="skill-row"><h3>Planning &amp; optimisation</h3><p class="chips"><i>Cost-function-based path planning</i><i>Trajectory optimisation</i><i>Successive convexification (SCvx)</i><i>Convex optimisation (CVXPY)</i><i>Graph search (A*)</i><i>MDPs · value &amp; policy iteration</i><i>Collision checking</i><i>Multi-robot planning</i></p></div>
       <div class="skill-row"><h3>Robotics &amp; control</h3><p class="chips"><i>Legged locomotion</i><i>Kinematics &amp; inverse kinematics</i><i>Jacobians</i><i>Inverted-pendulum models (LIP, VHIP)</i><i>Single-rigid-body dynamics</i><i>PD control</i><i>Control systems</i><i>Computer vision</i><i>Motion tracking</i><i>Mechatronics</i><i>Arduino</i></p></div>
@@ -309,6 +354,7 @@
       <div class="skill-row"><h3>Collaboration tools</h3><p class="chips"><i>Slack</i><i>Notion</i><i>Wrike</i><i>Git &amp; GitHub</i></p></div>
       <div class="skill-row"><h3>Languages</h3><p class="chips"><i>German · native</i><i>English · C1</i><i>French · B2</i></p></div>
     </div>
+    </details>
   </section>
 
   <!-- ============ Sport ============ -->
@@ -375,7 +421,8 @@
 
   <section id="hello">
     <div class="group pad cta">
-      <h2>Let's talk</h2>
+      <p class="eyebrow">Next step</p>
+      <h2>Have a hard hardware problem? Let's talk.</h2>
       <p>Working on something in robotics or medtech, or simply want to swap stories about long rides? I'd be happy to hear from you.</p>
       <a class="btn-cta" href="https://www.linkedin.com/in/guy-bodmer-a0761022a" target="_blank" rel="noopener noreferrer">Say hello on LinkedIn</a>
     </div>
@@ -394,6 +441,5 @@
 </nav>
 
 <script src="main.js"></script>
-<script type="module" src="js/scene.js"></script>
 </body>
 </html>
