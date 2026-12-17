@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guy Bodmer · Robotics &amp; Biomedical Engineer</title>
@@ -22,7 +22,7 @@
 <header class="topbar">
   <a class="tb-name" href="#top">Guy Bodmer</a>
   <nav aria-label="Sections">
-    <a href="#voliro">Voliro</a><a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#sport">Sport</a>
+    <a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#sport">Sport</a>
   </nav>
 </header>
 
@@ -60,26 +60,7 @@
           </div>
         </div>
       </div>
-      <a class="scrollcue" href="#voliro">Scroll</a>
-    </div>
-  </section>
-
-  <!-- ============ Voliro: ice skate end effector + film ============ -->
-  <section class="film full" id="voliro" data-pin>
-    <div class="pin">
-      <svg class="trace" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path pathLength="1" d="M-40 520 C 180 300, 420 660, 600 420 S 900 120, 1010 330 S 760 640, 600 420 S 300 60, 120 210 S 420 560, 1260 180"/></svg>
-      <div class="film-copy">
-        <p class="eyebrow">Voliro · 2026</p>
-        <h2>I designed the ice skate<br>a flying robot skates on.</h2>
-        <p>For Voliro's holiday film, the Voliro T went skating on the Dolder ice rink in Zürich. The end effector that puts it on the ice is my design: generated with code-to-CAD scripts in Python, checked with FEA, 3D-printed and refined over six versions.</p>
-        <p class="chips"><i>End-effector design</i><i>Code-to-CAD · Python</i><i>FEA</i><i>3D scanning</i><i>3D printing</i></p>
-      </div>
-      <div class="screen-wrap">
-        <figure class="screen">
-          <iframe src="https://www.youtube-nocookie.com/embed/xxjHLr6alC8?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=xxjHLr6alC8&amp;rel=0&amp;playsinline=1" title="Our Flying Robot Learned to Ice Skate – Happy Holidays from Voliro" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-          <figcaption>Film by Voliro · <a href="https://www.linkedin.com/feed/update/urn:li:activity:7538984125240614914" target="_blank" rel="noopener noreferrer">see the post on LinkedIn</a></figcaption>
-        </figure>
-      </div>
+      <a class="scrollcue" href="#about">Scroll</a>
     </div>
   </section>
 
@@ -158,10 +139,10 @@
     <div class="pin">
     <div class="deck-head"><h2 class="group-title">Projects</h2><button class="deck-toggle" type="button" aria-pressed="false">Show as grid</button></div>
     <div class="cards">
-      <article class="card feature">
+      <article class="card">
         <span class="tag" style="--c:#2997ff">Voliro · 2026</span>
         <h3>Ice skate end effector</h3>
-        <p>The ice skate that lets the Voliro T drone skate, used in Voliro's 2026 holiday film on the Dolder ice rink. Generated with code-to-CAD scripts in Python, checked with FEA, 3D-printed and refined over six versions. <a href="#voliro">Watch the film ↑</a></p>
+        <p>The ice skate that lets the Voliro T drone skate, used in Voliro's 2026 holiday film on the Dolder ice rink. Generated with code-to-CAD scripts in Python, checked with FEA, 3D-printed and refined over six versions. <a href="#skate">See it in 3D ↓</a></p>
         <p class="chips"><i>End-effector design</i><i>Code-to-CAD</i><i>Python</i><i>FEA</i><i>3D scanning</i><i>3D printing</i></p>
       </article>
       <article class="card has-media">
@@ -171,7 +152,8 @@
         <p>Developed a heatable passive mixing nozzle for in-situ bioprinting of cartilage at the Ingenuity Lab, with an Arduino-based temperature controller, validated on the BIO X6 bioprinter. Formulated several bioinks and validated them against native tissue.</p>
         <p class="chips"><i>Bioprinting</i><i>Arduino</i><i>Tissue engineering</i><i>SEM</i><i>CAD</i></p>
       </article>
-      <article class="card">
+      <article class="card has-media">
+        <figure class="media art" style="--c:#007aff"><svg viewBox="0 0 320 200" aria-hidden="true"><rect class="thin dash" x="96" y="14" width="128" height="176" rx="10"/><path d="M160 52v62M160 62l-34 18-12 34M160 62l32 22 24-20M160 114l-24 34-18 34M160 114l22 36 28 24"/><circle class="ring" cx="160" cy="36" r="13"/><g class="dots"><circle cx="160" cy="62" r="5"/><circle cx="126" cy="80" r="5"/><circle cx="114" cy="114" r="5"/><circle cx="192" cy="84" r="5"/><circle cx="216" cy="64" r="5"/><circle cx="160" cy="114" r="5"/><circle cx="136" cy="148" r="5"/><circle cx="118" cy="182" r="5"/><circle cx="182" cy="150" r="5"/><circle cx="210" cy="174" r="5"/></g></svg></figure>
         <span class="tag" style="--c:#007aff">Bachelor thesis · 2025</span>
         <h3>Markerless motion tracking</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Investigated and validated computer-vision tracking systems that analyse human movement without physical markers, at the Sensory-Motor Systems Lab.</p>
@@ -198,13 +180,15 @@
         <p>Cost-function-based trajectory planning for a spacecraft among planets using successive convexification (SCvx), with collision-avoidance constraints. Plus multi-robot planning with A* and decision making with MDPs.</p>
         <p class="chips"><i>SCvx</i><i>CVXPY</i><i>A*</i><i>MDPs</i></p>
       </article>
-      <article class="card">
+      <article class="card has-media">
+        <figure class="media art" style="--c:#ff2d55"><svg viewBox="0 0 320 200" aria-hidden="true"><path class="thin" d="M20 150h280M20 100h280M20 50h280"/><path class="pulse" pathLength="1" d="M10 120h44l10-8 10 8h18l8-70 10 104 9-46h22l10-8 10 8h18l8-70 10 104 9-46h22l10-8 10 8h32"/></svg></figure>
         <span class="tag" style="--c:#ff2d55">Mobile health · 2025</span>
         <h3>Vital signs from wearables</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">5.5</span>
         <p>Estimated heart rate from PPG signals and breathing rate from wearable sensor data, combining biosignal processing with a trained neural network.</p>
         <p class="chips"><i>Biosignals</i><i>Python</i><i>Neural networks</i></p>
       </article>
-      <article class="card">
+      <article class="card has-media">
+        <figure class="media art" style="--c:#bf5af2"><svg viewBox="0 0 320 200" aria-hidden="true"><g class="breathe"><rect x="118" y="58" width="84" height="84" rx="42"/></g><rect class="thin" x="92" y="32" width="136" height="136" rx="68"/><rect class="thin dash" x="66" y="6" width="188" height="188" rx="94"/><path class="thin" d="M160 100h-58m10-8-10 8 10 8M160 100h58m-10-8 10 8-10 8M160 100v-58m-8 10 8-10 8 10M160 100v58m-8-10 8 10 8-10"/></svg></figure>
         <span class="tag" style="--c:#bf5af2">Medical technology · 2026</span>
         <h3>Soft-robotic speculum</h3><span class="grade" title="ETH grade (scale 1–6, 6 = best)">6.0</span>
         <p>Team project redesigning today's gynaecological speculum with soft robotics: a design that expands gently using pneumatic pressure, aimed at patient groups that are underrepresented in medical device design.</p>
@@ -217,7 +201,8 @@
         <p>Designed and built a robust, low-cost precision seeder for low-infrastructure regions, using off-the-shelf parts for easy maintenance.</p>
         <p class="chips"><i>User-centred design</i><i>Prototyping</i><i>3D printing</i></p>
       </article>
-      <article class="card">
+      <article class="card has-media">
+        <figure class="media art" style="--c:#ff9500"><svg viewBox="0 0 320 200" aria-hidden="true"><path class="thin" d="M40 40v120M40 52l-14 12M40 76l-14 12M40 100l-14 12M40 124l-14 12M40 148l-14 12"/><path class="thin dash" d="M40 92h236v16H40"/><path d="M40 92c90 0 170 12 236 46M40 108c90 0 166 12 228 44M276 138l-8 14"/><path class="load" d="M272 60v58m-9-12 9 12 9-12"/></svg></figure>
         <span class="tag" style="--c:#ff9500">Structures lab · 2024</span>
         <h3>Carbon-fibre wing spar</h3>
         <p>Optimised a thermoplastic carbon-fibre aircraft wing spar for weight and bending load to failure, then manufactured it and tested it to destruction.</p>
@@ -230,13 +215,15 @@
         <p>Designed and validated a ratcheting wrench with a smaller swing angle than market standards.</p>
         <p class="chips"><i>Siemens NX</i><i>FEA</i><i>Mechanism design</i></p>
       </article>
-      <article class="card">
+      <article class="card has-media">
+        <figure class="media art" style="--c:#00c7be"><svg viewBox="0 0 320 200" aria-hidden="true"><g class="blocks"><rect x="30" y="26" width="26" height="64" rx="4"/><rect x="82" y="62" width="26" height="52" rx="4"/><rect x="134" y="104" width="52" height="34" rx="4"/><rect x="212" y="62" width="26" height="52" rx="4"/><rect x="264" y="26" width="26" height="64" rx="4"/></g><path class="thin" d="M56 92l26 10M108 116l26 8M186 124l26-8M238 102l26-10"/><path class="thin dash" d="M60 44h200m-9-7 9 7-9 7M112 78h96m-9-7 9 7-9 7"/></svg></figure>
         <span class="tag" style="--c:#00c7be">Stochastics &amp; ML course · 2023–24</span>
         <h3>U-Net feature recognition</h3>
         <p>Programmed and trained a U-Net neural network to recognise specific objects in image datasets.</p>
         <p class="chips"><i>Deep learning</i><i>Computer vision</i><i>Python</i></p>
       </article>
-      <article class="card">
+      <article class="card has-media">
+        <figure class="media art" style="--c:#64d2ff"><svg viewBox="0 0 320 200" aria-hidden="true"><rect x="46" y="26" width="228" height="148" rx="14"/><path class="thin" d="M46 56h228"/><g class="dots"><circle cx="66" cy="41" r="4"/><circle cx="82" cy="41" r="4"/><circle cx="98" cy="41" r="4"/></g><path class="thin" d="M68 82h70M68 104h54M68 126h62M68 148h40"/><path d="M214 78l-22 36 26 36"/><g class="dots"><circle cx="214" cy="78" r="6"/><circle cx="192" cy="114" r="6"/><circle cx="218" cy="150" r="6"/></g></svg></figure>
         <span class="tag" style="--c:#64d2ff">Web · 2026</span>
         <h3>Interactive study guide</h3>
         <p>Built a React web app as an interactive study guide for the Computational Models of Motion course, covering lectures from kinematics to reinforcement learning.</p>
@@ -252,6 +239,57 @@
     </div>
     </div>
     </div>
+  </section>
+
+  <!-- ============ Project close-up: ice skate end effector (real geometry, simplified) ============ -->
+  <section class="model full" id="skate" aria-label="Project close-up: 3D model of the ice skate end effector">
+    <div class="pin">
+      <canvas id="skate3d" aria-hidden="true"></canvas>
+      <div class="labels" id="skateLabels" aria-hidden="true"></div>
+
+      <div class="step" data-from="0" data-to=".15">
+        <p class="eyebrow">Project close-up · Voliro, 2026</p>
+        <h2>The ice skate a flying robot skates on.</h2>
+        <p>For Voliro's holiday film the Voliro T drone went ice skating in Zürich. I designed the end effector that puts it on the ice: a skate blade, one 3D-printed bracket and the drone's quick-release interface.</p>
+      </div>
+      <div class="step" data-from=".18" data-to=".44">
+        <p class="eyebrow">Exploded view</p>
+        <h2>What it's made of.</h2>
+        <p>The blade comes from a regular ice skate. Everything in white is a single printed part.</p>
+      </div>
+      <div class="step" data-from=".47" data-to=".59">
+        <p class="eyebrow">Design process</p>
+        <h2>Written in code, not drawn.</h2>
+        <p>I 3D-scanned the skate, then generated the bracket around it with Python scripts. Every version went through FEA.</p>
+      </div>
+      <div class="step" data-from=".61" data-to=".68">
+        <p class="eyebrow">Version 2</p>
+        <h2>Bridge truss.</h2>
+        <p>Straight struts between the two mounting pads and the interface.</p>
+      </div>
+      <div class="step" data-from=".69" data-to=".755">
+        <p class="eyebrow">Version 4</p>
+        <h2>Organic shell.</h2>
+        <p>One smooth shell that follows the load paths.</p>
+      </div>
+      <div class="step" data-from=".765" data-to=".865">
+        <p class="eyebrow">Version 5</p>
+        <h2>Shorter and lighter.</h2>
+        <p>The blade sits closer to the drone, and material that carries no load is cut away. In FEA it takes 100 N at a 35° tilt from any direction with a safety factor of 2.7.</p>
+      </div>
+      <div class="step" data-from=".885" data-to="1.01">
+        <p class="eyebrow">Version 6</p>
+        <h2>Inline wheels.</h2>
+        <p>The same idea for dry ground: inline skate wheels instead of a blade.</p>
+      </div>
+    </div>
+  </section>
+  <section class="film" aria-label="Film: the drone on the ice">
+    <h2 class="group-title">And here it is on the ice</h2>
+    <figure class="screen">
+      <iframe src="https://www.youtube-nocookie.com/embed/xxjHLr6alC8?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=xxjHLr6alC8&amp;rel=0&amp;playsinline=1" title="Our Flying Robot Learned to Ice Skate – Happy Holidays from Voliro" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <figcaption>Film by Voliro · <a href="https://www.linkedin.com/feed/update/urn:li:activity:7538984125240614914" target="_blank" rel="noopener noreferrer">see the post on LinkedIn</a></figcaption>
+    </figure>
   </section>
 
   <!-- ============ Skills ============ -->
@@ -343,7 +381,7 @@
     </div>
   </section>
 
-  <footer>© <span id="y">2026</span> Guy Bodmer · Plain HTML, CSS &amp; JavaScript on GitHub Pages</footer>
+  <footer>© <span id="y">2026</span> Guy Bodmer · HTML, CSS, JavaScript &amp; three.js on GitHub Pages</footer>
 </main>
 
 <!-- ============ Tab bar (phones) ============ -->
@@ -356,5 +394,6 @@
 </nav>
 
 <script src="main.js"></script>
+<script type="module" src="js/scene.js"></script>
 </body>
 </html>

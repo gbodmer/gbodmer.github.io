@@ -34,6 +34,7 @@ if (!reduce) {
   mark('main > section > .group:not(.travel):not(.skills), .highlight, .skill-row', 'rise');
   mark('.stat', 'pop', 70);
   mark('.travel', 'map');
+  mark('.film .screen', 'screen');
   const items = $$('[data-fx]').map(el => ({ el, top: 0, d: +el.dataset.d, last: -1 }));
   const pins = $$('[data-pin]').map(el => ({ el, top: 0, h: 0, last: -1 }));
 
@@ -74,10 +75,10 @@ if (!reduce) {
     docH = Math.max(1, document.documentElement.scrollHeight - vh);
   }
 
-  let sy = scrollY, raf = 0;
+  let sy = scrollY, raf = 0, last = performance.now();
   function frame(force) {
-    const target = scrollY;
-    sy += (target - sy) * (force === true ? 1 : .18);
+    const target = scrollY, now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
+    sy += (target - sy) * (force === true ? 1 : 1 - Math.exp(-dt * 12));
     if (Math.abs(target - sy) < .4) sy = target;
     root.style.setProperty('--page', (sy / docH).toFixed(4));
     bar.style.borderBottomColor = sy > 40 ? 'var(--sep)' : 'transparent';
@@ -119,7 +120,7 @@ if (!reduce) {
     panels.forEach((p, i) => { const v = p.querySelector('video'); if (v) Math.abs(i - f) <= 1 ? v.play().catch(() => {}) : v.pause(); });
     ringCap.innerHTML = `${panels[f].querySelector('figcaption').textContent}<small>${f + 1} / ${n}</small>`;
   }
-  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   addEventListener('scroll', kick, { passive: true });
   let rt = 0;
   const remeasure = () => { clearTimeout(rt); rt = setTimeout(() => { measure(); pins.forEach(p => p.last = -1); kick(); }, 80); };
